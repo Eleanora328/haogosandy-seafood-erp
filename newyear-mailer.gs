@@ -1,17 +1,14 @@
 /**
- * 豪哥鮮遞・年貨預購 每 3 天自動寄新訂單通知
- * 放在 haogosandyph@gmail.com 的 Google Apps Script（script.google.com）執行，信會從這個帳號寄出。
- *
- * 第一次設定：
- * 1. 專案設定（齒輪）→ 指令碼屬性，新增以下 5 個：
- *      SUPABASE_URL   https://ofnflpppiyrckpnwlles.supabase.co
- *      SUPABASE_KEY   sb_publishable_ 開頭的 publishable key（和網站 config.js 裡的一樣）
- *      DIGEST_TOKEN   後台「年貨預購 → 自動寄信用的金鑰」複製來的那串
- *      ADMIN_URL      https://eleanora328.github.io/haogosandy-seafood-erp/admin.html#newyear
- *      NOTIFY_EMAIL   （選填）收件人；沒填就用後台「預購設定」裡的 email
- * 2. 上方選單選函式 testSend → 執行，第一次會要求授權，按允許。收件人會收到一封「測試」信（不會標記為已寄）。
- * 3. 選函式 setup → 執行一次，之後就會每 3 天早上 9 點自動寄出。
+ * 豪哥鮮遞・年貨預購 每 3 天自動寄新訂單通知（已填好設定，只要貼上金鑰）
+ * 用 haogosandyph@gmail.com 開 script.google.com 執行。
  */
+var CONFIG = {
+  SUPABASE_URL: 'https://ofnflpppiyrckpnwlles.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_3cODjT0YfeQ-R7kghI73Fg_dCi4ZaTv',
+  DIGEST_TOKEN: '把後台複製的金鑰貼在這裡',
+  ADMIN_URL: 'https://eleanora328.github.io/haogosandy-seafood-erp/admin.html#newyear',
+  NOTIFY_EMAIL: 'sandytsai0209@gmail.com'
+};
 
 function setup() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
@@ -23,10 +20,8 @@ function sendDigest() { run_(true); }
 function testSend() { run_(false); }
 
 function run_(mark) {
-  var P = PropertiesService.getScriptProperties();
-  var url = P.getProperty('SUPABASE_URL'), key = P.getProperty('SUPABASE_KEY'), token = P.getProperty('DIGEST_TOKEN');
-  var admin = P.getProperty('ADMIN_URL') || '';
-  if (!url || !key || !token) throw new Error('請先在「指令碼屬性」填好 SUPABASE_URL、SUPABASE_KEY、DIGEST_TOKEN');
+  var url = CONFIG.SUPABASE_URL, key = CONFIG.SUPABASE_KEY, token = CONFIG.DIGEST_TOKEN, admin = CONFIG.ADMIN_URL;
+  if (!token || token.indexOf('貼在這裡') >= 0) throw new Error('請先把後台「年貨預購 → 自動寄信用的金鑰」貼到 DIGEST_TOKEN');
 
   var res = UrlFetchApp.fetch(url.replace(/\/$/, '') + '/rest/v1/rpc/ny_digest', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -35,7 +30,7 @@ function run_(mark) {
   });
   if (res.getResponseCode() !== 200) throw new Error('讀取訂單失敗：' + res.getContentText());
   var d = JSON.parse(res.getContentText());
-  var to = P.getProperty('NOTIFY_EMAIL') || d.notify_email;
+  var to = CONFIG.NOTIFY_EMAIL || d.notify_email;
 
   var tz = 'Asia/Taipei', fmt = function (t) { return t ? Utilities.formatDate(new Date(t), tz, 'M/d HH:mm') : ''; };
   var money = function (n) { return '$' + Number(n || 0).toLocaleString('en-US'); };
