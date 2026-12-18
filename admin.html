@@ -985,7 +985,7 @@ function loginView(msg) {
   $('#view').innerHTML = `<div class="login"><div class="card"><h1 style="font-size:32px;letter-spacing:.12em">豪哥鮮遞</h1><p class="mute">後台登入</p>
    <form id="lf"><label class="fld"><span>Email</span><input type="email" id="le" autocomplete="username" required></label><label class="fld"><span>密碼</span><input type="password" id="lp" autocomplete="current-password" required></label>
    <p class="note" id="lerr">${esc(msg || '')}</p><button class="pri" style="width:100%" type="submit">登入</button></form></div></div>`;
-  $('#lf').addEventListener('submit', async ev => { ev.preventDefault(); $('#lerr').textContent = '登入中…'; const { error } = await sb.auth.signInWithPassword({ email: $('#le').value.trim(), password: $('#lp').value }); if (error) { $('#lerr').textContent = 'Email 或密碼不正確'; return; } start(); });
+  $('#lf').addEventListener('submit', async ev => { ev.preventDefault(); $('#lerr').textContent = '登入中…'; const { error } = await sb.auth.signInWithPassword({ email: $('#le').value.trim(), password: $('#lp').value }); if (error) { const m = (error.message || '').toLowerCase(); $('#lerr').textContent = m.includes('not confirmed') ? '這個帳號還沒驗證 email（Supabase 建帳號時要勾 Auto Confirm User）' : m.includes('invalid') ? 'Email 或密碼不正確' : '登入失敗：' + error.message; return; } start(); });
 }
 async function start() {
   if (sb) {
