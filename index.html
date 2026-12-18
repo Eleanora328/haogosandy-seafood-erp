@@ -95,6 +95,12 @@ footer .links a{display:inline-flex;align-items:center;gap:8px}
 @media(max-width:640px){.top nav a.opt{display:none}.vert{display:none}.hin{padding-bottom:130px}}
 
 /* ---------- seafood band ---------- */
+.nyb{display:flex;align-items:center;gap:18px;margin:0 auto 34px;padding:16px 20px;border-radius:16px;background:linear-gradient(110deg,#7d1f1a,#c8372d);color:#fff;text-decoration:none;box-shadow:0 12px 30px -16px rgba(200,55,45,.7);transition:transform .25s}
+.nyb:hover{transform:translateY(-2px)}
+.nyb .sl{flex:none;width:54px;height:54px;border:2px solid rgba(255,255,255,.85);border-radius:10px;display:grid;place-items:center;font-family:'LXGW WenKai TC',serif;font-size:15px;line-height:1.15;text-align:center;transform:rotate(-6deg);animation:nysw 3.2s ease-in-out infinite}
+.nyb b{display:block;font-size:18px}.nyb small{color:#fde3df}.nyb .go{margin-left:auto;flex:none;font-weight:700;white-space:nowrap}
+@keyframes nysw{50%{transform:rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.nyb .sl{animation:none}}
 .ocean{background:var(--sea);color:var(--pearl);position:relative}
 .ocean .lead{color:var(--mist)}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:1px;background:rgb(157 176 204/.18);border:1px solid rgb(157 176 204/.18);border-radius:22px;overflow:hidden;margin-top:40px}
@@ -216,7 +222,8 @@ footer .links a:hover{border-color:var(--pearl)}
         <p class="tag" id="htag">澎湖直送・每週四取貨</p>
         <div class="meta"><span id="hclose">每週二 16:00 截單</span><span id="hpick">每週四 16:00–21:00 現場取貨</span></div>
         <div class="acts"><a class="btn pearl" href="#catch">看本週漁獲</a><a class="btn line" id="hline" href="#about">加入 LINE 群組</a></div>
-        <div class="status off" id="hstatus"><i></i><span>讀取本週場次…</span></div>
+        <div style="display:flex;flex-direction:column;align-items:flex-start"><div class="status off" id="hstatus"><i></i><span>讀取本週場次…</span></div>
+        <a class="status off" id="hstatus2" href="#onsiteBox" hidden style="text-decoration:none;color:inherit;margin-top:10px"><i style="background:#e0533d;box-shadow:0 0 0 4px rgb(224 83 61/.25)"></i><span></span></a></div>
       </div>
       <figure class="mark" aria-label="豪哥鮮遞 logo：共享鮮食的美好">
         <span class="halo" aria-hidden="true"></span>
@@ -234,6 +241,7 @@ footer .links a:hover{border-color:var(--pearl)}
 
 <section class="ocean band" aria-labelledby="sea-h">
   <div class="wrap">
+    <a class="nyb" href="newyear.html"><span class="sl">年菜<br>預購</span><span><b>新春年菜預購開跑</b><small>14 道澎湖年菜，自用送禮都合適・預購至 1/5</small></span><span class="go">去看看 →</span></a>
     <span class="eyebrow">從澎湖海上，到你家餐桌</span>
     <h2 id="sea-h">我們的海鮮</h2>
     <p class="lead">豪哥出海，看當週海況和漁獲決定菜單。以下是我們常有的品類，每週實際品項以「本週漁獲」為準。</p>
@@ -244,7 +252,13 @@ footer .links a:hover{border-color:var(--pearl)}
 <main>
   <section class="band" id="catch" aria-labelledby="catch-h">
     <div class="wrap">
-      <div class="mhead"><div><span class="eyebrow">每週更新</span><h2 id="catch-h">本週漁獲</h2></div><span class="wkline" id="wkline"></span></div>
+      <div id="onsiteBox" hidden>
+        <div class="mhead"><div><span class="eyebrow">已截單・可以到店選購</span><h2>本週現場漁獲</h2></div><span class="wkline" id="onsiteLine"></span></div>
+        <p class="lead" style="margin-top:8px">預訂已經截止，以下是這一場預訂後還有剩的漁獲。不用預訂，取貨時間直接到店選購，數量以現場為準。</p>
+        <div class="grid" id="gOnsite"></div>
+        <div class="sub" style="margin-top:56px"></div>
+      </div>
+      <div class="mhead"><div><span class="eyebrow" id="catchEye">每週更新</span><h2 id="catch-h">本週漁獲</h2></div><span class="wkline" id="wkline"></span></div>
       <div class="notice" id="notice"></div>
       <div class="grid" id="gCatch"><p class="empty">讀取中…</p></div>
 
@@ -276,8 +290,8 @@ footer .links a:hover{border-color:var(--pearl)}
   <div class="wrap agrid">
     <div>
       <span class="eyebrow">關於豪哥鮮遞</span>
-      <h2 id="about-h">一週一次，<br>只賣當週的海</h2>
-      <p class="lead" style="color:var(--mist)">豪哥親自出海，漁獲從澎湖直送。不囤貨、不追量，每週只準備預訂的份量，讓你拿到的是這一週最好的那一批。</p>
+      <h2 id="about-h">一週一約，<br>豪哥從澎湖帶回來的海味</h2>
+      <p class="lead" style="color:var(--mist)">豪哥親自出海，漁獲從澎湖直送到店。每週菜單以當週漁獲為主，另外固定供應澎湖手作加工品。採每週預訂制，依照客人訂的份量準備。</p>
       <div class="acts" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:26px" id="aboutLinks"></div>
     </div>
     <ol class="steps">
@@ -347,7 +361,9 @@ function demoShop() {
       I('h','花枝排','一包',300,'cuttle','standing',null),
       I('i','狗母魚丸','一包',100,'ball','standing',null),
     ],
-    standing: []
+    standing: [],
+    onsite: { id: 'demo-now', pickup_date: (() => { const n = new Date(); n.setDate(n.getDate() + ((4 - n.getDay() + 7) % 7)); return n.getFullYear() + '-' + String(n.getMonth()+1).padStart(2,'0') + '-' + String(n.getDate()).padStart(2,'0'); })(), note: '',
+      items: [I('n1','16斤級紅甘輪切','250–350 元／片',0,'fish','catch',3,true,''), I('n2','白鬚蝦仁','三盒一組',400,'shrimp','catch',2), I('n3','小管一日乾','兩包特價',300,'squid','catch',null), I('n4','花枝丸','一包',300,'ball','standing',null)] }
   };
 }
 
@@ -469,21 +485,29 @@ function receipt(o, fresh) {
 }
 
 /* ---------- 菜單 ---------- */
-function card(it, can) {
+function card(it, can, onsite) {
   const q = cart[it.id] || 0, out = it.remaining === 0;
   return `<article class="card${q ? ' on' : ''}${out ? ' out' : ''}" data-id="${esc(it.id)}">
     <div class="crow"><div class="badge">${icon(it.icon, 'ic')}</div><div><h3>${esc(it.name)}</h3>${it.spec ? `<div class="spec">${esc(it.spec)}</div>` : ''}</div></div>
     ${it.description ? `<p class="desc">${esc(it.description)}</p>` : ''}
-    <div class="cfoot"><div>${priceHtml(it)}${it.remaining != null ? `<div class="left">${out ? '已售完' : `剩 ${it.remaining} 份`}</div>` : ''}</div>
+    <div class="cfoot"><div>${priceHtml(it)}${it.remaining != null ? `<div class="left">${out ? '已售完' : `${onsite ? '現場' : ''}剩 ${it.remaining} 份`}</div>` : (onsite ? '<div class="left">現場有</div>' : '')}</div>
     ${can && !out ? `<div class="step"><button type="button" data-q="-1" aria-label="減少 ${esc(it.name)}">−</button><b>${q}</b><button type="button" data-q="1" aria-label="增加 ${esc(it.name)}">+</button></div>` : ''}</div></article>`;
 }
 function renderMenu() {
-  const w = shop.week, can = !!(w && w.accepting);
+  const w = shop.week, can = !!(w && w.accepting), os = shop.onsite;
   const items = shop.items || [];
+  const ob = $('#onsiteBox');
+  if (os) {
+    ob.hidden = false;
+    $('#onsiteLine').textContent = `${fmtD(os.pickup_date)} ${(shop.settings.pickup_text || '').replace(/^每週四\s*/, '')}`;
+    $('#gOnsite').innerHTML = (os.items || []).length ? os.items.map(i => card(i, false, true)).join('') : '<p class="empty">這一場預訂的漁獲都已經被訂完了，下週請早！</p>';
+  } else ob.hidden = true;
+  $('#catchEye').textContent = os ? '線上預訂' : '每週更新';
+  $('#catch-h').textContent = os && w ? '下週漁獲' : '本週漁獲';
   const catchI = items.filter(i => i.category === 'catch'), standI = items.filter(i => i.category === 'standing');
   $('#wkline').textContent = w ? `${fmtD(w.pickup_date)} 取貨場${can ? '' : '・已截單'}` : '';
   $('#notice').textContent = [shop.settings.notice, w && w.note].filter(Boolean).join('　');
-  $('#gCatch').innerHTML = w ? (catchI.length ? catchI.map(i => card(i, can)).join('') : '<p class="empty">本週漁獲整理中，請稍後再來看看。</p>') : '<p class="empty">目前沒有開放中的場次，下週菜單公布後會出現在這裡。也可以加入 LINE 群組第一時間收到通知。</p>';
+  $('#gCatch').innerHTML = w ? (catchI.length ? catchI.map(i => card(i, can)).join('') : '<p class="empty">漁獲整理中，請稍後再來看看。</p>') : `<p class="empty">${os ? '下週菜單整理中，公布後就可以在這裡預訂。' : '目前沒有開放中的場次，下週菜單公布後會出現在這裡。'}也可以加入 LINE 群組第一時間收到通知。</p>`;
   const st = w ? standI : (shop.standing || []).map((s, i) => ({ ...s, id: 'st' + i, remaining: null }));
   $('#gStand').innerHTML = st.length ? st.map(i => card(i, can && !!w)).join('') : '<p class="empty">常備菜單整理中。</p>';
   // 清掉已下架的品項
@@ -510,8 +534,9 @@ function renderShell() {
   tick();
 }
 function tick() {
-  const el = $('#hstatus'), w = shop && shop.week;
-  if (!w) { el.className = 'status off'; el.lastElementChild.textContent = '目前沒有開放中的場次'; return; }
+  const el = $('#hstatus'), w = shop && shop.week, os = shop && shop.onsite, e2 = $('#hstatus2');
+  if (os) { e2.hidden = false; e2.className = 'status'; e2.lastElementChild.textContent = `${fmtD(os.pickup_date)} 到店：現場還有 ${(os.items || []).length} 項漁獲`; } else e2.hidden = true;
+  if (!w) { el.className = 'status off'; el.lastElementChild.textContent = os ? '下週菜單整理中' : '目前沒有開放中的場次'; return; }
   const ms = new Date(w.close_at) - new Date();
   if (!w.accepting || ms <= 0) { el.className = 'status off'; el.lastElementChild.textContent = `${fmtD(w.pickup_date)} 場已截單`; return; }
   const h = Math.floor(ms / 36e5), dd = Math.floor(h / 24), m = Math.floor(ms % 36e5 / 6e4);

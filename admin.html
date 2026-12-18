@@ -224,8 +224,8 @@ const sb = live ? window.supabase.createClient(C.supabaseUrl, C.supabaseKey) : n
 
 /* =================== 狀態 =================== */
 const S = { weeks: [], wid: null, items: [], orders: [], customers: [], cstats: {}, wstats: [], gstats: [], istats: [], groups: [], catalog: [], settings: {} };
-const TABS = [['dash','總覽'],['insights','每週洞察'],['items','品項庫存'],['orders','訂單'],['settle','週二結算'],['cust','客戶'],['catalog','菜單庫'],['ig','IG 貼文'],['social','社群入口'],['settings','設定']];
-let tab = (() => { try { const t = localStorage.getItem('hg-tab'); return TABS.some(x => x[0] === t) ? t : 'dash'; } catch (e) { return 'dash'; } })();
+const TABS = [['dash','總覽'],['insights','每週洞察'],['items','品項庫存'],['orders','訂單'],['settle','週二結算'],['cust','客戶'],['catalog','菜單庫'],['newyear','年貨預購'],['ig','IG 貼文'],['social','社群入口'],['settings','設定']];
+let tab = (() => { try { const t = location.hash === '#newyear' ? 'newyear' : localStorage.getItem('hg-tab'); return TABS.some(x => x[0] === t) ? t : 'dash'; } catch (e) { return 'dash'; } })();
 const lastGrp = () => { try { return localStorage.getItem('hg-last-grp') || ''; } catch (e) { return ''; } };
 const blankForm = () => ({ name: '', tail: '', source: 'line', group_id: lastGrp(), qty: {}, note: '' });
 let form = blankForm(), editing = null, armed = null, ogf = 'all';
@@ -408,9 +408,9 @@ function renderHeader() {
 function render() {
   renderHeader();
   const v = $('#view');
-  const needWeek = !['cust','catalog','settings'].includes(tab);
+  const needWeek = !['cust','catalog','settings','newyear','social'].includes(tab);
   if (needWeek && !week()) { v.innerHTML = `<div class="card empty"><h2>還沒有任何場次</h2><p>按右上角「＋ 新增場次」，建立這週四的場次。常備菜單會自動帶入。</p></div>`; return; }
-  const R = { insights: vInsights, dash: vDash, items: vItems, orders: vOrders, settle: vSettle, cust: vCust, catalog: vCatalog, ig: vIG, social: vSocial, settings: vSettings };
+  const R = { insights: vInsights, dash: vDash, items: vItems, orders: vOrders, settle: vSettle, cust: vCust, catalog: vCatalog, ig: vIG, newyear: vNewyear, social: vSocial, settings: vSettings };
   v.innerHTML = (R[tab] || vDash)();
   if (tab === 'orders') { renderForm(); renderOList(); }
   if (tab === 'ig') drawIG();
@@ -459,7 +459,7 @@ function vItems() {
     <label class="fld"><span>本場公告（顯示在網站菜單上方）</span><input id="wNote" value="${esc(w.note)}" placeholder="例如：本週海況不佳，漁獲較少"></label>
    </div>
    <label class="ck"><input type="checkbox" id="wOpen" ${w.is_open ? 'checked' : ''}>開放網站下單</label></section>
-  <section class="card"><div class="lh"><h2>本場品項</h2><span class="mute">改完欄位會自動儲存。庫存上限留空 = 不限量；價格填 0 = 時價。</span></div>
+  <section class="card"><div class="lh"><h2>本場品項</h2><span class="mute">改完欄位會自動儲存。庫存上限留空 = 不限量；價格填 0 = 時價。截單後，還有剩的品項會自動顯示在官網「本週現場漁獲」，想多備一些讓客人到店選購，把庫存上限調高就好。</span></div>
    <div class="scroll"><table class="t stack"><thead><tr><th>分類</th><th>圖示</th><th>品名</th><th>規格</th><th>價格</th><th>秤重</th><th>庫存上限</th><th>已訂 / 剩餘</th><th>上架</th><th></th></tr></thead><tbody>${S.items.map(row).join('')}</tbody></table></div>
    <div class="row"><button class="pri" data-act="iadd">＋ 新增漁獲</button><select id="fromCat" style="width:auto;min-width:200px" aria-label="從菜單庫加入"><option value="">從菜單庫加入…</option>${S.catalog.filter(c => c.active).map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.spec ? '（' + esc(c.spec) + '）' : ''}</option>`).join('')}</select><button class="ghost" data-act="copymenu">複製 LINE 群組菜單</button></div></section>`;
 }
@@ -816,6 +816,67 @@ function vSocial() {
   <div class="soc-grid">${cards.map((x, i) => `<article class="sc" style="--c:${x.c};--d:${i * .08}s"><div class="si">${SOCI[x.k]}</div><div><h3>${x.t}</h3><p>${esc(x.sub)}</p></div><p>${x.body}</p><div class="row">${x.b || '<button class="ghost sm" data-tab="settings">去設定</button>'}</div></article>`).join('')}</div></section>`;
 }
 
+/* ----- 年貨預購 ----- */
+let NY = null, nyF = 'all', nyQ = '';
+const NYST = { new: '新訂單', confirmed: '已確認', paid: '已付款', shipped: '已出貨', cancelled: '已取消' };
+const NYCAT = { cold: '開胃冷盤', soup: '圍爐湯品', main: '年菜主菜' };
+async function loadNY() {
+  if (sb) {
+    const [st, pr, od] = await Promise.all([
+      api.select('ny_settings', q => q.select('*').eq('id', 1).maybeSingle()),
+      api.select('ny_products', q => q.select('*').order('sort')),
+      api.select('ny_orders', q => q.select('*, lines:ny_order_lines(*)').order('created_at', { ascending: false }).range(0, 1999)),
+    ]);
+    NY = { settings: st || {}, products: pr, orders: od };
+  } else if (!NY) {
+    const P = [['五味海香菇','300克',200,'cold'],['花雕醉蝦','450克',350,'cold'],['石巨螺肉蒜','1500克',360,'soup'],['筍香封元蹄','1400克',600,'main'],['櫻花蝦米糕','1550克',480,'main']].map(([name,weight,price,category],i) => ({ id: 'p' + i, slug: '', name, weight, price, category, active: true, sort: i, tags: [] }));
+    const mk = (name, phone, method, items, status, extra) => { const lines = items.map(([i,q]) => ({ id: uuid(), name: P[i].name, weight: P[i].weight, price: P[i].price, qty: q })); return { id: uuid(), code: Math.random().toString(36).slice(2,10).toUpperCase(), name, phone, line_name: '', group_id: S.groups[0] ? S.groups[0].id : null, method, address: method === 'delivery' ? '新竹縣竹北市範例路 1 號' : '', want_date: '2027-01-15', note: '', status, total: lines.reduce((s,l) => s + l.price * l.qty, 0), created_at: new Date(Date.now() - Math.random() * 5 * 864e5).toISOString(), lines, ...extra }; };
+    NY = { settings: { title: '新春年菜預購', order_deadline: '2027-01-05', ship_from: '2027-01-12', notice: '預購日期與出貨日如有調整，會在 LINE 群組另行通知。', notify_email: 'sandytsai0209@gmail.com', digest_token: 'demo-token-預覽模式', last_digest_at: null, is_open: true },
+      products: P, orders: [mk('王小美','0912345678','pickup',[[0,2],[3,1]],'new'), mk('陳太太','0922333444','delivery',[[1,1],[4,1]],'confirmed', { note: '要送禮，請分開包裝' }), mk('Amy Lin','0933555666','pickup',[[2,2]],'paid')] };
+  }
+}
+function vNewyear() {
+  if (!NY) { loadNY().then(render).catch(e => { $('#view').innerHTML = `<div class="card"><h2>年貨資料讀取失敗</h2><p class="mute">${esc(errMsg(e))}</p><p class="mute">請確認 newyear.sql 已經在 Supabase 執行過。</p></div>`; }); return '<p class="empty">讀取年貨訂單中…</p>'; }
+  const st = NY.settings, A = NY.orders.filter(o => o.status !== 'cancelled');
+  const sum = A.reduce((s,o) => s + o.total, 0), cnt = k => A.filter(o => o.status === k).length;
+  const agg = {}; A.forEach(o => (o.lines || []).forEach(l => { agg[l.name] = (agg[l.name] || 0) + l.qty; }));
+  const ag = Object.entries(agg).sort((a,b) => b[1] - a[1]), mx = Math.max(1, ...ag.map(x => x[1]));
+  const s2 = norm(nyQ);
+  const L = NY.orders.filter(o => (nyF === 'all' || o.status === nyF) && (!s2 || norm(o.name + o.phone + o.code + o.line_name).includes(s2)));
+  const kpi = (l,v,x) => `<div class="kpi"><span>${l}</span><b>${v}</b>${x ? `<small>${x}</small>` : ''}</div>`;
+  const left = Math.ceil((new Date(st.order_deadline + 'T23:59:59+08:00') - new Date()) / 864e5);
+  return `<div class="kpis">${kpi('年貨訂單', A.length + ' 筆', `宅配 ${A.filter(o => o.method === 'delivery').length}・自取 ${A.filter(o => o.method === 'pickup').length}`)}${kpi('訂單總額', money(sum))}${kpi('待確認', cnt('new') + ' 筆', '新進來、還沒聯絡的')}${kpi('預購截止', esc(fmtD(st.order_deadline)), left > 0 ? `還有 ${left} 天` : '已截止')}</div>
+  <div class="cols"><section class="card"><div class="lh"><h2>備料總表</h2><button class="ghost sm" data-act="nyxlsx">下載 Excel</button></div>
+   <div class="bars">${ag.map(([n,q]) => `<div class="br"><span class="bn">${esc(n)}</span><span class="bt"><i style="width:${q / mx * 100}%;background:#c8372d"></i></span><b class="num">${q}</b><span class="num mute">份</span></div>`).join('') || '<p class="mute">還沒有訂單</p>'}</div>
+   <p class="explain">已取消的訂單不計。依這張表準備每道年菜的數量。</p></section>
+  <section class="card"><div class="lh"><h2>預購設定</h2><label class="ck"><input type="checkbox" id="nyOpen" ${st.is_open ? 'checked' : ''}>開放預購</label></div>
+   <div class="two"><label class="fld"><span>預購截止日（當天 23:59 截止）</span><input type="date" id="nyDead" value="${esc(st.order_deadline)}"></label><label class="fld"><span>開始出貨日</span><input type="date" id="nyShip" value="${esc(st.ship_from)}"></label></div>
+   <label class="fld"><span>頁面公告</span><input id="nyNotice" value="${esc(st.notice)}"></label>
+   <label class="fld"><span>每 3 天寄送新訂單通知給</span><input type="email" id="nyMail" value="${esc(st.notify_email)}"></label>
+   <div class="row"><button class="pri" data-act="nysave">儲存設定</button><a class="ghost" href="newyear.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)">開啟年貨預購頁</a></div>
+   <details style="margin-top:14px"><summary class="mute" style="cursor:pointer">自動寄信用的金鑰（設定 Google Apps Script 時用）</summary><div class="row"><code style="flex:1;word-break:break-all;background:var(--soft);padding:8px 10px;border-radius:8px">${esc(st.digest_token)}</code><button class="ghost sm" data-act="nytoken">複製</button></div><p class="mute">上次寄出通知：${st.last_digest_at ? esc(new Date(st.last_digest_at).toLocaleString('zh-TW')) : '還沒寄過'}</p></details></section></div>
+  <section class="card"><div class="lh"><h2>年貨訂單 <span class="mute">${L.length} 筆</span></h2><div class="row" style="margin:0"><input id="nyq" type="search" placeholder="搜尋姓名、電話、編號" value="${esc(nyQ)}" style="width:200px" aria-label="搜尋年貨訂單"><div class="seg">${[['all','全部'],...Object.entries(NYST)].map(([k,l]) => `<button data-act="nyf" data-k="${k}" class="${nyF === k ? 'on' : ''}">${l}</button>`).join('')}</div><button class="ghost sm" data-act="nyreload">↻</button></div></div>
+   ${L.map(o => `<article class="oc g" style="--gc:${o.status === 'new' ? '#c8372d' : 'var(--line)'}"><div class="och"><span class="tags"><b>${esc(o.name)}</b><span class="mute">${esc(o.phone)}</span>${o.group_id ? gpill(o.group_id) : ''}<i class="pill ${o.method === 'delivery' ? 'web' : 'line'}">${o.method === 'delivery' ? '宅配' : '到店自取'}</i><span class="mute">${esc(o.code)}・${esc(new Date(o.created_at).toLocaleDateString('zh-TW'))}</span></span><span class="amt">${money(o.total)}</span></div>
+    <p class="oli">${(o.lines || []).map(l => `${esc(l.name)} ×${l.qty}`).join('、')}</p>
+    ${o.address ? `<p class="mute" style="margin:4px 0 0">地址：${esc(o.address)}</p>` : ''}${o.want_date ? `<p class="mute" style="margin:2px 0 0">希望日期：${esc(fmtD(o.want_date))}</p>` : ''}${o.line_name ? `<p class="mute" style="margin:2px 0 0">LINE：${esc(o.line_name)}</p>` : ''}${o.note ? `<p class="note">${esc(o.note)}</p>` : ''}
+    <div class="ocf"><span></span><select data-nyst="${esc(o.id)}" style="width:auto;min-height:38px" aria-label="訂單狀態">${Object.entries(NYST).map(([k,l]) => `<option value="${k}"${o.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></article>`).join('') || '<p class="empty">沒有符合的訂單</p>'}</section>
+  <section class="card"><div class="lh"><h2>年菜品項</h2><span class="mute">改完會自動儲存；取消勾選「上架」，預購頁就不會顯示。</span></div>
+   <div class="scroll"><table class="t stack"><thead><tr><th>分類</th><th>品名</th><th>重量</th><th>價格</th><th>上架</th></tr></thead><tbody>${NY.products.map(p => `<tr data-nypid="${esc(p.id)}"><td data-l="分類">${esc(NYCAT[p.category] || p.category)}</td><td data-l="品名" class="full"><input data-nyp="name" value="${esc(p.name)}"></td><td data-l="重量"><input data-nyp="weight" value="${esc(p.weight)}" style="width:100px"></td><td data-l="價格"><input data-nyp="price" type="number" min="0" value="${esc(p.price)}" style="width:100px"></td><td data-l="上架" class="c"><input type="checkbox" data-nyp="active" ${p.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div></section>`;
+}
+async function nyXlsx() {
+  if (!window.ExcelJS) return toast('Excel 元件還沒載入，請重新整理');
+  const A = NY.orders.filter(o => o.status !== 'cancelled').slice().sort((a,b) => a.created_at.localeCompare(b.created_at));
+  const wb = new ExcelJS.Workbook(), red = 'FFC8372D', line = { style: 'thin', color: { argb: 'FF8A94A6' } }, box = { top: line, left: line, bottom: line, right: line };
+  const ws = wb.addWorksheet('年貨訂單', { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:1' } });
+  ws.columns = [['編號',11],['下單日',11],['姓名',12],['手機',13],['群組',14],['取貨方式',9],['地址',30],['希望日期',11],['品項',40],['金額',10],['備註',24],['狀態',9]].map(([header,width]) => ({ header, width }));
+  ws.getRow(1).eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: red } }; c.alignment = { vertical: 'middle', horizontal: 'center' }; c.border = box; });
+  A.forEach(o => { const r = ws.addRow([o.code, new Date(o.created_at).toLocaleDateString('zh-TW'), o.name, o.phone, o.group_id ? grpOf(o.group_id).name : '', o.method === 'delivery' ? '宅配' : '自取', o.address, o.want_date || '', (o.lines || []).map(l => `${l.name}×${l.qty}`).join('、'), o.total, o.note, NYST[o.status]]); r.eachCell({ includeEmpty: true }, c => { c.border = box; c.alignment = { vertical: 'top', wrapText: true }; }); r.getCell(10).numFmt = '"$"#,##0'; });
+  const ps = wb.addWorksheet('備料總表'); ps.columns = [{ header: '品項', width: 20 }, { header: '份數', width: 10 }];
+  ps.getRow(1).eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: red } }; });
+  const agg = {}; A.forEach(o => (o.lines || []).forEach(l => { agg[l.name] = (agg[l.name] || 0) + l.qty; })); Object.entries(agg).sort((a,b) => b[1] - a[1]).forEach(r => ps.addRow(r));
+  const buf = await wb.xlsx.writeBuffer(); download(`豪哥鮮遞年貨訂單_${iso(new Date())}.xlsx`, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); toast('已下載年貨訂單');
+}
+
 /* ----- 設定 ----- */
 function vSettings() {
   const s = S.settings, f = (k, l, ph) => `<label class="fld"><span>${l}</span><input data-sf="${k}" value="${esc(s[k] || '')}" placeholder="${esc(ph || '')}"></label>`;
@@ -867,6 +928,11 @@ document.addEventListener('click', async e => {
     case 'ogoto': ogf = id || 'none'; tab = 'orders'; render(); break;
     case 'gadd': await act(() => api.ins('groups', { name: '新群組', color: '#5b6880', region: '', members: 0, sort: S.groups.length + 1, active: true, pickup_text: '', note: '' }), '已新增，請修改名稱'); break;
     case 'gdel': if (armed !== id) { armed = id; render(); return; } armed = null; await act(() => api.del('groups', id), '已刪除（原本這個群組的訂單會變成未分群）'); break;
+    case 'nyf': nyF = b.dataset.k; render(); break;
+    case 'nyreload': NY = null; render(); break;
+    case 'nyxlsx': nyXlsx(); break;
+    case 'nytoken': copy(NY.settings.digest_token, '已複製金鑰'); break;
+    case 'nysave': { const p = { order_deadline: $('#nyDead').value, ship_from: $('#nyShip').value, notice: $('#nyNotice').value.trim(), notify_email: $('#nyMail').value.trim(), is_open: $('#nyOpen').checked }; if (!p.order_deadline || !p.ship_from) return toast('請填寫日期'); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.notify_email)) return toast('Email 格式不正確'); const ok = await act(() => sb ? api.upd('ny_settings', 1, p) : Object.assign(NY.settings, p), '年貨設定已儲存', false); if (ok) { if (sb) NY = null; render(); } break; }
     case 'cadd': custModal(null); break;
     case 'cedit': custModal(S.customers.find(c => c.id === id)); break;
     case 'csave': { const p = { name: $('#cn').value.trim(), phone_tail: $('#ct').value.trim(), line_name: $('#cl').value.trim(), district: $('#cd').value.trim(), other_channels: $('#co').value.trim(), note: $('#cnote').value.trim(), consent: $('#cc').checked, group_id: $('#cg').value || null }; if (!p.name) return toast('請輸入姓名'); if (p.phone_tail && !/^\d{3}$/.test(p.phone_tail)) return toast('末三碼請填 3 個數字'); closeModal(); await act(() => id ? api.upd('customers', id, p) : api.ins('customers', { ...p, source: 'line' }), '已儲存'); break; }
@@ -889,6 +955,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'ftail') form.tail = t.value;
   else if (t.id === 'fnote') form.note = t.value;
   else if (t.id === 'oq') { oq = t.value; renderOList(); }
+  else if (t.id === 'nyq') { nyQ = t.value; const pos = t.selectionStart; render(); const n = $('#nyq'); n.focus(); n.setSelectionRange(pos, pos); }
   else if (t.id === 'cq') { cq = t.value; const pos = t.selectionStart; render(); const n = $('#cq'); n.focus(); n.setSelectionRange(pos, pos); }
   else if (t.id === 'igT') { igTitle = t.value; drawIG(); }
 });
@@ -899,6 +966,8 @@ document.addEventListener('change', async e => {
   if (t.id === 'fsrc') { form.source = t.value; return; }
   if (t.id === 'ogrp') { ogf = t.value; renderOList(); return; }
   if (t.dataset.amt) { const v = t.value === '' ? null : Math.max(0, parseInt(t.value, 10) || 0); await act(() => api.upd('order_lines', t.dataset.amt, { amount: v }), '實收金額已記錄', false); await loadWeek(); renderOList(); return; }
+  if (t.dataset.nyst) { const v = t.value; const ok = await act(() => sb ? api.upd('ny_orders', t.dataset.nyst, { status: v }) : (NY.orders.find(o => o.id === t.dataset.nyst).status = v), '狀態已更新：' + NYST[v], false); if (ok && sb) { NY = null; render(); } else render(); return; }
+  if (t.dataset.nyp) { const id = t.closest('tr').dataset.nypid, f = t.dataset.nyp; let v = t.type === 'checkbox' ? t.checked : t.value.trim(); if (f === 'price') v = Math.max(0, parseInt(v || '0', 10) || 0); if (f === 'name' && !v) return toast('品名不能空白'); await act(() => sb ? api.upd('ny_products', id, { [f]: v }) : Object.assign(NY.products.find(p => p.id === id), { [f]: v }), '已儲存', false); return; }
   if (t.dataset.gf) { const tr = t.closest('tr'), gid = tr.dataset.gid, f = t.dataset.gf; let v = t.type === 'checkbox' ? t.checked : t.value.trim(); if (f === 'members' || f === 'sort') v = parseInt(v || '0', 10) || 0; if (f === 'name' && !v) return toast('名稱不能空白'); await act(() => api.upd('groups', gid, { [f]: v }), '已儲存'); return; }
   if (t.dataset.f) { const tr = t.closest('tr'); if (tr) saveItemField(tr, t.dataset.f, t); return; }
   if (t.dataset.cf) { const tr = t.closest('tr'); const cid = tr.dataset.cid; let v = t.type === 'checkbox' ? t.checked : t.value.trim(); if (t.dataset.cf === 'price' || t.dataset.cf === 'sort') v = parseInt(v || '0', 10) || 0; if (t.dataset.cf === 'name' && !v) return toast('品名不能空白'); await act(() => api.upd('catalog', cid, { [t.dataset.cf]: v }), '已儲存', t.dataset.cf === 'icon' || t.dataset.cf === 'sort'); const c = S.catalog.find(x => x.id === cid); if (c) c[t.dataset.cf] = v; return; }

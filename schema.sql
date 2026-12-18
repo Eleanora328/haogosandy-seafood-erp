@@ -187,10 +187,16 @@ $$;
 -- =========================================================
 create or replace function get_shop() returns json
 language plpgsql stable security definer set search_path = public as $$
-declare w weeks; today date := (now() at time zone 'Asia/Taipei')::date;
+declare w weeks; o weeks; today date := (now() at time zone 'Asia/Taipei')::date;
 begin
+  -- 線上預訂軌：最近一場「還沒截單」的場次
   select * into w from weeks
-   where is_open and pickup_date >= today
+   where is_open and now() < close_at and pickup_date >= today
+   order by pickup_date asc limit 1;
+  -- 現場軌：已經截單、但還沒到（或就是今天）取貨日的場次，顯示剩下可以到店選購的品項
+  select * into o from weeks
+   where pickup_date >= today and (not is_open or now() >= close_at)
+     and (w.id is null or (id <> w.id and pickup_date <= w.pickup_date))
    order by pickup_date asc limit 1;
 
   return json_build_object(
@@ -201,13 +207,22 @@ begin
       from settings where id = 1),
     'week', case when w.id is null then null else json_build_object(
         'id', w.id, 'pickup_date', w.pickup_date, 'close_at', w.close_at,
-        'accepting', now() < w.close_at, 'note', w.note) end,
+        'accepting', true, 'note', w.note) end,
     'items', coalesce((select json_agg(json_build_object(
         'id', i.id, 'name', i.name, 'spec', i.spec, 'price', i.price, 'weigh', i.weigh,
         'category', i.category, 'icon', i.icon, 'description', i.description,
         'remaining', case when i.stock is null then null else greatest(i.stock - sold_qty(i.id), 0) end)
         order by i.category, i.sort, i.name)
       from week_items i where i.week_id = w.id and i.visible), '[]'::json),
+    'onsite', case when o.id is null then null else json_build_object(
+        'id', o.id, 'pickup_date', o.pickup_date, 'note', o.note,
+        'items', coalesce((select json_agg(json_build_object(
+            'id', i.id, 'name', i.name, 'spec', i.spec, 'price', i.price, 'weigh', i.weigh,
+            'category', i.category, 'icon', i.icon, 'description', i.description,
+            'remaining', case when i.stock is null then null else greatest(i.stock - sold_qty(i.id), 0) end)
+            order by i.category, i.sort, i.name)
+          from week_items i where i.week_id = o.id and i.visible
+            and (i.stock is null or i.stock > sold_qty(i.id))), '[]'::json)) end,
     'standing', coalesce((select json_agg(json_build_object(
         'name', c.name, 'spec', c.spec, 'price', c.price, 'weigh', c.weigh,
         'icon', c.icon, 'description', c.description) order by c.sort, c.name)
@@ -393,6 +408,10 @@ begin
   where k.id = p_keep;
   delete from customers where id = p_drop;
 end $$;
+
+-- ---------- 資料表權限（新的 Supabase 專案不會自動開放，要明確給登入者；真正擋人的是上面的 RLS） ----------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
 
 -- ---------- 函式權限 ----------
 revoke all on function place_order(uuid,text,text,text,jsonb,text,text,text,boolean) from public;

@@ -139,3 +139,29 @@ Google Sites 上的問卷（Google 表單）的回覆可以這樣匯入：
 - **個資**：只收姓名、手機末三碼、LINE 暱稱，沒有收完整電話和地址。客人選填的地區和購買習慣，只有勾選同意才會保存。
 - **預覽模式**：`config.js` 還沒填好時，網站和後台會顯示範例資料，方便你先看效果；這時送出的東西都不會被保存。
 - **舊的 Claude 訂單系統**：上線後就可以停用，用這套取代。11/26 那週的資料如果需要，可以在後台補輸入。
+
+---
+
+## 新春年貨預購（newyear.html）
+
+### 一次性設定
+1. **Supabase → SQL Editor**：貼上 `newyear.sql` 全部內容 → Run（要在 schema.sql 之後執行，可以重複執行）。
+2. **GitHub**：上傳 `newyear.html`、`newyear-mailer.gs`、更新過的 `index.html`、`admin.html`，以及整個 `ny` 資料夾（14 張年菜照片）。
+   網址會是：`https://eleanora328.github.io/haogosandy-seafood-erp/newyear.html`
+3. **後台 → 年貨預購**：確認截止日、出貨日、公告、通知信箱，按「儲存設定」。
+
+### 每 3 天自動寄新訂單通知
+1. 用 **haogosandyph@gmail.com** 登入，打開 https://script.google.com → 新專案。
+2. 把 `newyear-mailer.gs` 的內容整份貼上，存檔。
+3. 左邊齒輪「專案設定」→ 最下面「指令碼屬性」，新增：
+   | 屬性 | 值 |
+   |---|---|
+   | SUPABASE_URL | https://ofnflpppiyrckpnwlles.supabase.co |
+   | SUPABASE_KEY | config.js 裡那串 sb_publishable_ 開頭的 key |
+   | DIGEST_TOKEN | 後台「年貨預購 → 自動寄信用的金鑰」按複製 |
+   | ADMIN_URL | https://eleanora328.github.io/haogosandy-seafood-erp/admin.html#newyear |
+4. 上方選 `testSend` → 執行 → 允許授權。sandytsai0209@gmail.com 會收到一封【測試】信。
+5. 選 `setup` → 執行一次。之後每 3 天早上 9 點自動寄出，信裡有「登入後台」按鈕，會直接打開年貨預購分頁。
+
+> 信裡不會寫密碼。後台登入帳號是 haogosandyph@gmail.com，密碼由店家管理員自己保管、當面告知。
+> 千萬不要把 secret key（sb_secret_ 開頭）或資料庫密碼放進程式或信裡。
