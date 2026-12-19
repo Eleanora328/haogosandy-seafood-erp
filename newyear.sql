@@ -8,7 +8,7 @@ create table if not exists ny_settings (
   order_deadline date not null default '2027-01-05',
   ship_from      date not null default '2027-01-12',
   notice         text not null default '預購日期與出貨日如有調整，會在 LINE 群組另行通知。',
-  notify_email   text not null default 'sandytsai0209@gmail.com',
+  notify_email   text not null default '',
   digest_token   text not null default encode(gen_random_bytes(16), 'hex'),
   last_digest_at timestamptz,
   is_open        boolean not null default true

@@ -831,7 +831,7 @@ async function loadNY() {
   } else if (!NY) {
     const P = [['五味海香菇','300克',200,'cold'],['花雕醉蝦','450克',350,'cold'],['石巨螺肉蒜','1500克',360,'soup'],['筍香封元蹄','1400克',600,'main'],['櫻花蝦米糕','1550克',480,'main']].map(([name,weight,price,category],i) => ({ id: 'p' + i, slug: '', name, weight, price, category, active: true, sort: i, tags: [] }));
     const mk = (name, phone, method, items, status, extra) => { const lines = items.map(([i,q]) => ({ id: uuid(), name: P[i].name, weight: P[i].weight, price: P[i].price, qty: q })); return { id: uuid(), code: Math.random().toString(36).slice(2,10).toUpperCase(), name, phone, line_name: '', group_id: S.groups[0] ? S.groups[0].id : null, method, address: method === 'delivery' ? '新竹縣竹北市範例路 1 號' : '', want_date: '2027-01-15', note: '', status, total: lines.reduce((s,l) => s + l.price * l.qty, 0), created_at: new Date(Date.now() - Math.random() * 5 * 864e5).toISOString(), lines, ...extra }; };
-    NY = { settings: { title: '新春年菜預購', order_deadline: '2027-01-05', ship_from: '2027-01-12', notice: '預購日期與出貨日如有調整，會在 LINE 群組另行通知。', notify_email: 'sandytsai0209@gmail.com', digest_token: 'demo-token-預覽模式', last_digest_at: null, is_open: true },
+    NY = { settings: { title: '新春年菜預購', order_deadline: '2027-01-05', ship_from: '2027-01-12', notice: '預購日期與出貨日如有調整，會在 LINE 群組另行通知。', notify_email: 'owner@example.com', digest_token: 'demo-token-預覽模式', last_digest_at: null, is_open: true },
       products: P, orders: [mk('王小美','0912345678','pickup',[[0,2],[3,1]],'new'), mk('陳太太','0922333444','delivery',[[1,1],[4,1]],'confirmed', { note: '要送禮，請分開包裝' }), mk('Amy Lin','0933555666','pickup',[[2,2]],'paid')] };
   }
 }

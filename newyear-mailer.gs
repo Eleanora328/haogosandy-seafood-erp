@@ -1,13 +1,13 @@
 /**
  * 豪哥鮮遞・年貨預購 每 3 天自動寄新訂單通知（已填好設定，只要貼上金鑰）
- * 用 haogosandyph@gmail.com 開 script.google.com 執行。
+ * 用 店家 Gmail 帳號 開 script.google.com 執行。
  */
 var CONFIG = {
   SUPABASE_URL: 'https://ofnflpppiyrckpnwlles.supabase.co',
   SUPABASE_KEY: 'sb_publishable_3cODjT0YfeQ-R7kghI73Fg_dCi4ZaTv',
   DIGEST_TOKEN: '把後台複製的金鑰貼在這裡',
   ADMIN_URL: 'https://eleanora328.github.io/haogosandy-seafood-erp/admin.html#newyear',
-  NOTIFY_EMAIL: 'sandytsai0209@gmail.com'
+  NOTIFY_EMAIL: ''  // 收件人；留空就用後台「預購設定」裡填的 email
 };
 
 function setup() {
@@ -62,7 +62,7 @@ function run_(mark) {
     '<h3 style="margin:24px 0 8px">目前累計：' + d.all_count + ' 筆，' + money(d.all_total) + '</h3>' +
     (totals ? '<table style="border-collapse:collapse;font-size:14px;min-width:260px">' + totals + '</table>' : '') +
     '<p style="margin:24px 0 8px"><a href="' + esc(admin) + '" style="display:inline-block;background:#c8372d;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:700">登入後台查看所有年貨訂單</a></p>' +
-    '<p style="font-size:13px;color:#6a6f7d">登入帳號：haogosandyph@gmail.com（密碼請向店家管理員索取，信中不提供密碼）<br>' +
+    '<p style="font-size:13px;color:#6a6f7d">登入帳號：店家 Gmail 帳號（密碼請向店家管理員索取，信中不提供密碼）<br>' +
     '預購截止 ' + esc(d.order_deadline) + '・' + esc(d.ship_from) + ' 起出貨</p></div></div>';
 
   MailApp.sendEmail({ to: to, subject: (mark ? '' : '【測試】') + '豪哥鮮遞年貨預購｜' + orders.length + ' 筆新訂單（' + period + '）', htmlBody: html, name: '豪哥鮮遞' });

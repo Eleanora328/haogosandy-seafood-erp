@@ -151,7 +151,7 @@ Google Sites 上的問卷（Google 表單）的回覆可以這樣匯入：
 3. **後台 → 年貨預購**：確認截止日、出貨日、公告、通知信箱，按「儲存設定」。
 
 ### 每 3 天自動寄新訂單通知
-1. 用 **haogosandyph@gmail.com** 登入，打開 https://script.google.com → 新專案。
+1. 用 **店家 Gmail 帳號** 登入，打開 https://script.google.com → 新專案。
 2. 把 `newyear-mailer.gs` 的內容整份貼上，存檔。
 3. 左邊齒輪「專案設定」→ 最下面「指令碼屬性」，新增：
    | 屬性 | 值 |
@@ -160,10 +160,10 @@ Google Sites 上的問卷（Google 表單）的回覆可以這樣匯入：
    | SUPABASE_KEY | config.js 裡那串 sb_publishable_ 開頭的 key |
    | DIGEST_TOKEN | 後台「年貨預購 → 自動寄信用的金鑰」按複製 |
    | ADMIN_URL | https://eleanora328.github.io/haogosandy-seafood-erp/admin.html#newyear |
-4. 上方選 `testSend` → 執行 → 允許授權。sandytsai0209@gmail.com 會收到一封【測試】信。
+4. 上方選 `testSend` → 執行 → 允許授權。（收件人信箱） 會收到一封【測試】信。
 5. 選 `setup` → 執行一次。之後每 3 天早上 9 點自動寄出，信裡有「登入後台」按鈕，會直接打開年貨預購分頁。
 
-> 信裡不會寫密碼。後台登入帳號是 haogosandyph@gmail.com，密碼由店家管理員自己保管、當面告知。
+> 信裡不會寫密碼。後台登入帳號是 店家 Gmail 帳號，密碼由店家管理員自己保管、當面告知。
 > 千萬不要把 secret key（sb_secret_ 開頭）或資料庫密碼放進程式或信裡。
 
 ---
