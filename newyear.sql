@@ -107,7 +107,7 @@ create or replace function place_ny_order(
   p_line_name text default '', p_group uuid default null
 ) returns json
 language plpgsql volatile security definer set search_path = public as $$
-declare s ny_settings; o ny_orders; v_total int := 0; v_cnt int;
+declare s ny_settings; o ny_orders; v_total int := 0; v_cnt int; v_dup text;
   v_name text := btrim(coalesce(p_name,'')); v_phone text := regexp_replace(coalesce(p_phone,''), '[^0-9+]', '', 'g');
 begin
   select * into s from ny_settings where id = 1;
@@ -128,6 +128,16 @@ begin
   end if;
   if v_cnt <> (select count(distinct e->>'id') from jsonb_array_elements(p_items) e) then raise exception 'BAD_ITEM'; end if;
   if p_group is not null and not exists (select 1 from groups where id = p_group) then p_group := null; end if;
+
+  -- 重複下單防護：同一支手機 2 分鐘內送出完全相同的品項 → 回傳上一筆（網路重送、連按兩次）
+  select o2.code into v_dup from ny_orders o2
+   where o2.phone = v_phone and o2.created_at > now() - interval '2 minutes' and o2.status <> 'cancelled'
+     and (select string_agg(coalesce(l.product_id, l.catalog_id)::text || 'x' || l.qty, ',' order by coalesce(l.product_id, l.catalog_id)::text)
+            from ny_order_lines l where l.order_id = o2.id)
+       = (select string_agg(id || 'x' || q, ',' order by id)
+            from (select e->>'id' as id, sum((e->>'qty')::int) as q from jsonb_array_elements(p_items) e group by 1) z)
+   order by o2.created_at desc limit 1;
+  if v_dup is not null then return get_ny_order(v_dup); end if;
 
   insert into ny_orders (name, phone, line_name, group_id, method, address, want_date, note)
   values (v_name, v_phone, left(btrim(coalesce(p_line_name,'')), 40), p_group, p_method,

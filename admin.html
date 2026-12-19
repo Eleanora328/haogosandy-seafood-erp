@@ -196,6 +196,7 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line);ba
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="config.js"></script>
 <script src="icons.js"></script>
 <script>
@@ -816,6 +817,34 @@ function vSocial() {
   <div class="soc-grid">${cards.map((x, i) => `<article class="sc" style="--c:${x.c};--d:${i * .08}s"><div class="si">${SOCI[x.k]}</div><div><h3>${x.t}</h3><p>${esc(x.sub)}</p></div><p>${x.body}</p><div class="row">${x.b || '<button class="ghost sm" data-tab="settings">去設定</button>'}</div></article>`).join('')}</div></section>`;
 }
 
+/* ----- 年貨預購：數據 ----- */
+const STEPN = { page_view: '進站', view_item: '看商品', add_to_cart: '加入購物車', begin_checkout: '開始填單', purchase: '送出訂單' };
+const CATN = { all: '全部年菜', cold: '開胃冷盤', soup: '圍爐湯品', main: '年菜主菜', gift: '適合送禮' };
+function nyChannels() {
+  const base = location.href.split('#')[0].replace(/admin\.html.*$/, '') + 'newyear.html?src=';
+  const g = (S.groups || []).map(x => ({ key: 'line-' + String(x.id).slice(0, 8), label: 'LINE・' + x.name }));
+  return [{ key: 'store', label: '實體店面（QR 貼紙）' }, ...g, { key: 'ig', label: 'Instagram' }, { key: 'fb', label: 'Facebook' }, { key: 'friend', label: '熟客推薦' }].map(c => ({ ...c, url: base + c.key }));
+}
+const srcLabel = k => { const c = nyChannels().find(x => x.key === k); return c ? c.label : k; };
+function nyAnalytics() {
+  const F = NY.funnel; if (!F) return '';
+  if (F.error) return `<section class="card"><h2>網站數據</h2><p class="mute">還沒有數據。請先在 Supabase 執行 update_1219.sql（包含數據蒐集）。</p></section>`;
+  const st = F.steps || [], top = Math.max(1, ...st.map(x => x.sessions)), pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '—';
+  const funnel = st.map((x, i) => `<div class="br"><span class="bn">${STEPN[x.event] || x.event}</span><span class="bt"><i style="width:${x.sessions / top * 100}%;background:#13294b"></i></span><b class="num">${x.sessions}</b><span class="num mute">${i ? '接續 ' + pct(x.sessions, st[i - 1].sessions) : '人次'}</span></div>`).join('');
+  const conv = st.length ? pct(st[st.length - 1].sessions, st[0].sessions) : '—';
+  const rows = (F.sources || []).map(x => `<tr><td>${esc(srcLabel(x.source))}</td><td class="num">${x.sessions}</td><td class="num">${x.orders}</td><td class="num">${pct(x.orders, x.sessions)}</td><td class="num">${money(x.revenue)}</td></tr>`).join('');
+  const items = (F.items || []).slice(0, 12).map(x => `<tr><td>${esc(x.item)}</td><td class="num">${x.views}</td><td class="num">${x.carts}</td><td class="num">${x.ordered}</td></tr>`).join('');
+  const cats = (F.categories || []).map(x => `${esc(CATN[x.category] || x.category)} ${x.n}`).join('・');
+  return `<section class="card"><div class="lh"><h2>網站數據：轉換漏斗</h2><span class="mute">匿名紀錄，不含個資</span></div>
+   <div class="kpis"><div class="kpi"><span>整體轉換率</span><b>${conv}</b><small>進站到送出訂單</small></div><div class="kpi"><span>平均客單價</span><b>${money(F.avg_order || 0)}</b></div><div class="kpi"><span>家常菜加購率</span><b>${F.addon_rate || 0}%</b><small>訂單中有加購常備品的比例</small></div><div class="kpi"><span>已出貨</span><b>${F.fulfilled || 0} 筆</b></div></div>
+   <div class="bars">${funnel}</div>
+   <p class="explain">每一層是「有做到這一步的人數」（同一人同一次瀏覽只算一次）。「接續」是上一步有多少比例走到這一步，掉最多的那一層就是要優先改善的地方。${cats ? `<br>客人點的用途分類：${cats}` : ''}</p></section>
+  <div class="cols"><section class="card"><h2>哪個渠道帶來訂單</h2><div class="scroll"><table class="t"><thead><tr><th>來源</th><th>進站人次</th><th>訂單</th><th>轉換率</th><th>營收</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="mute">還沒有資料</td></tr>'}</tbody></table></div><p class="explain">比的是「帶來幾筆訂單」，不是瀏覽量。用下方每個渠道專屬的連結或 QR，才分得出來源。</p></section>
+  <section class="card"><h2>商品：看了、加了、買了</h2><div class="scroll"><table class="t"><thead><tr><th>品項</th><th>看商品</th><th>加入購物車</th><th>實際訂購（份）</th></tr></thead><tbody>${items || '<tr><td colspan="4" class="mute">還沒有資料</td></tr>'}</tbody></table></div><p class="explain">很多人看、卻很少加入購物車的品項，可以檢查價格、照片或介紹。</p></section></div>
+  <section class="card"><div class="lh"><h2>各渠道專屬連結與 QR</h2><span class="mute">貼到不同地方，就能分辨客人從哪裡來</span></div>
+   <div class="scroll"><table class="t"><thead><tr><th>渠道</th><th>連結</th><th></th></tr></thead><tbody>${nyChannels().map(c => `<tr><td>${esc(c.label)}</td><td style="word-break:break-all;font-size:12.5px">${esc(c.url)}</td><td style="white-space:nowrap"><button class="ghost sm" data-act="nycp" data-u="${esc(c.url)}">複製</button> <button class="ghost sm" data-act="nyqr" data-u="${esc(c.url)}" data-l="${esc(c.label)}">QR</button></td></tr>`).join('')}</tbody></table></div></section>`;
+}
+
 /* ----- 年貨預購 ----- */
 let NY = null, nyF = 'all', nyQ = '';
 const NYST = { new: '新訂單', confirmed: '已確認', paid: '已付款', shipped: '已出貨', cancelled: '已取消' };
@@ -827,12 +856,14 @@ async function loadNY() {
       api.select('ny_products', q => q.select('*').order('sort')),
       api.select('ny_orders', q => q.select('*, lines:ny_order_lines(*)').order('created_at', { ascending: false }).range(0, 1999)),
     ]);
-    NY = { settings: st || {}, products: pr, orders: od };
+    let fn = null; try { fn = await api.rpc('ny_funnel'); } catch (e) { fn = { error: errMsg(e) }; }
+    NY = { settings: st || {}, products: pr, orders: od, funnel: fn };
   } else if (!NY) {
     const P = [['五味海香菇','300克',200,'cold'],['花雕醉蝦','450克',350,'cold'],['石巨螺肉蒜','1500克',360,'soup'],['筍香封元蹄','1400克',600,'main'],['櫻花蝦米糕','1550克',480,'main']].map(([name,weight,price,category],i) => ({ id: 'p' + i, slug: '', name, weight, price, category, active: true, sort: i, tags: [] }));
     const mk = (name, phone, method, items, status, extra) => { const lines = items.map(([i,q]) => ({ id: uuid(), name: P[i].name, weight: P[i].weight, price: P[i].price, qty: q })); return { id: uuid(), code: Math.random().toString(36).slice(2,10).toUpperCase(), name, phone, line_name: '', group_id: S.groups[0] ? S.groups[0].id : null, method, address: method === 'delivery' ? '新竹縣竹北市範例路 1 號' : '', want_date: '2027-01-15', note: '', status, total: lines.reduce((s,l) => s + l.price * l.qty, 0), created_at: new Date(Date.now() - Math.random() * 5 * 864e5).toISOString(), lines, ...extra }; };
     NY = { settings: { title: '新春年菜預購', order_deadline: '2027-01-05', ship_from: '2027-01-12', notice: '預購日期與出貨日如有調整，會在 LINE 群組另行通知。', notify_email: 'owner@example.com', digest_token: 'demo-token-預覽模式', last_digest_at: null, is_open: true },
-      products: P, orders: [mk('王小美','0912345678','pickup',[[0,2],[3,1]],'new'), mk('陳太太','0922333444','delivery',[[1,1],[4,1]],'confirmed', { note: '要送禮，請分開包裝' }), mk('Amy Lin','0933555666','pickup',[[2,2]],'paid')] };
+      products: P, orders: [mk('王小美','0912345678','pickup',[[0,2],[3,1]],'new'), mk('陳太太','0922333444','delivery',[[1,1],[4,1]],'confirmed', { note: '要送禮，請分開包裝' }), mk('Amy Lin','0933555666','pickup',[[2,2]],'paid')] ,
+      funnel: { steps: [['page_view',420],['view_item',180],['add_to_cart',96],['begin_checkout',41],['purchase',28]].map(([event,sessions]) => ({ event, sessions })), fulfilled: 0, orders: 28, avg_order: 1240, addon_rate: 39, sources: [{ source: 'line-demo1', sessions: 160, orders: 14, revenue: 17800 }, { source: 'store', sessions: 90, orders: 8, revenue: 9600 }, { source: 'ig', sessions: 110, orders: 3, revenue: 3300 }, { source: '（直接進站）', sessions: 60, orders: 3, revenue: 4100 }], categories: [{ category: 'gift', n: 64 }, { category: 'soup', n: 51 }, { category: 'main', n: 40 }, { category: 'cold', n: 33 }], items: [{ item: '筍香封元蹄', views: 52, carts: 30, ordered: 18 }, { item: '花雕醉蝦', views: 47, carts: 22, ordered: 15 }, { item: '花枝丸', views: 38, carts: 15, ordered: 12 }, { item: '石巨螺肉蒜', views: 30, carts: 12, ordered: 9 }] } };
   }
 }
 function vNewyear() {
@@ -846,6 +877,7 @@ function vNewyear() {
   const kpi = (l,v,x) => `<div class="kpi"><span>${l}</span><b>${v}</b>${x ? `<small>${x}</small>` : ''}</div>`;
   const left = Math.ceil((new Date(st.order_deadline + 'T23:59:59+08:00') - new Date()) / 864e5);
   return `<div class="kpis">${kpi('年貨訂單', A.length + ' 筆', `宅配 ${A.filter(o => o.method === 'delivery').length}・自取 ${A.filter(o => o.method === 'pickup').length}`)}${kpi('訂單總額', money(sum))}${kpi('待確認', cnt('new') + ' 筆', '新進來、還沒聯絡的')}${kpi('預購截止', esc(fmtD(st.order_deadline)), left > 0 ? `還有 ${left} 天` : '已截止')}</div>
+  ${nyAnalytics()}
   <div class="cols"><section class="card"><div class="lh"><h2>備料總表</h2><button class="ghost sm" data-act="nyxlsx">下載 Excel</button></div>
    <div class="bars">${ag.map(([n,q]) => `<div class="br"><span class="bn">${esc(n)}</span><span class="bt"><i style="width:${q / mx * 100}%;background:#c8372d"></i></span><b class="num">${q}</b><span class="num mute">份</span></div>`).join('') || '<p class="mute">還沒有訂單</p>'}</div>
    <p class="explain">已取消的訂單不計。依這張表準備每道年菜的數量。</p></section>
@@ -930,6 +962,8 @@ document.addEventListener('click', async e => {
     case 'gdel': if (armed !== id) { armed = id; render(); return; } armed = null; await act(() => api.del('groups', id), '已刪除（原本這個群組的訂單會變成未分群）'); break;
     case 'nyf': nyF = b.dataset.k; render(); break;
     case 'nyreload': NY = null; render(); break;
+    case 'nycp': copy(b.dataset.u, '已複製連結'); break;
+    case 'nyqr': { if (!window.qrcode) return toast('QR 元件還沒載入，請重新整理'); const q = qrcode(0, 'M'); q.addData(b.dataset.u); q.make(); const src = q.createDataURL(8, 16); modal(`<h2>${esc(b.dataset.l)}</h2><p class="mute" style="word-break:break-all">${esc(b.dataset.u)}</p><img src="${src}" alt="QR" style="width:260px;height:260px;display:block;margin:12px auto;image-rendering:pixelated"><div class="row"><a class="pri" href="${src}" download="豪哥年菜_${esc(b.dataset.l.replace(/[\\/:*?"<>|・（）]/g, ''))}.gif" style="text-decoration:none;display:inline-flex;align-items:center">下載 QR 圖</a><button class="ghost" data-act="mclose">關閉</button></div>`); break; }
     case 'nyxlsx': nyXlsx(); break;
     case 'nytoken': copy(NY.settings.digest_token, '已複製金鑰'); break;
     case 'nysave': { const p = { order_deadline: $('#nyDead').value, ship_from: $('#nyShip').value, notice: $('#nyNotice').value.trim(), notify_email: $('#nyMail').value.trim(), is_open: $('#nyOpen').checked }; if (!p.order_deadline || !p.ship_from) return toast('請填寫日期'); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.notify_email)) return toast('Email 格式不正確'); const ok = await act(() => sb ? api.upd('ny_settings', 1, p) : Object.assign(NY.settings, p), '年貨設定已儲存', false); if (ok) { if (sb) NY = null; render(); } break; }

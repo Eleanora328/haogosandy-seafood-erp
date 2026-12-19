@@ -1,4 +1,4 @@
--- 豪哥鮮遞 一次更新包（2026-12-19）：年菜＋家常菜單加購、資安補強、家常菜單價格同步。整段貼到 Supabase SQL Editor 按 Run，可重複執行。
+-- 豪哥鮮遞 一次更新包（2026-12-19）：年菜＋家常菜單加購、資安補強、家常菜單價格同步、數據蒐集。整段貼到 Supabase SQL Editor 按 Run，可重複執行。
 -- =========================================================
 -- 豪哥鮮遞・新春年菜預購（可以重複執行）
 -- 需要先執行過 schema.sql（會用到 groups、is_admin、new_order_code）
@@ -108,7 +108,7 @@ create or replace function place_ny_order(
   p_line_name text default '', p_group uuid default null
 ) returns json
 language plpgsql volatile security definer set search_path = public as $$
-declare s ny_settings; o ny_orders; v_total int := 0; v_cnt int;
+declare s ny_settings; o ny_orders; v_total int := 0; v_cnt int; v_dup text;
   v_name text := btrim(coalesce(p_name,'')); v_phone text := regexp_replace(coalesce(p_phone,''), '[^0-9+]', '', 'g');
 begin
   select * into s from ny_settings where id = 1;
@@ -129,6 +129,16 @@ begin
   end if;
   if v_cnt <> (select count(distinct e->>'id') from jsonb_array_elements(p_items) e) then raise exception 'BAD_ITEM'; end if;
   if p_group is not null and not exists (select 1 from groups where id = p_group) then p_group := null; end if;
+
+  -- 重複下單防護：同一支手機 2 分鐘內送出完全相同的品項 → 回傳上一筆（網路重送、連按兩次）
+  select o2.code into v_dup from ny_orders o2
+   where o2.phone = v_phone and o2.created_at > now() - interval '2 minutes' and o2.status <> 'cancelled'
+     and (select string_agg(coalesce(l.product_id, l.catalog_id)::text || 'x' || l.qty, ',' order by coalesce(l.product_id, l.catalog_id)::text)
+            from ny_order_lines l where l.order_id = o2.id)
+       = (select string_agg(id || 'x' || q, ',' order by id)
+            from (select e->>'id' as id, sum((e->>'qty')::int) as q from jsonb_array_elements(p_items) e group by 1) z)
+   order by o2.created_at desc limit 1;
+  if v_dup is not null then return get_ny_order(v_dup); end if;
 
   insert into ny_orders (name, phone, line_name, group_id, method, address, want_date, note)
   values (v_name, v_phone, left(btrim(coalesce(p_line_name,'')), 40), p_group, p_method,
@@ -276,3 +286,85 @@ update catalog set active = false
 where category = 'standing'
   and name not in ('花枝丸','花枝排','花枝春捲','花枝油條','花枝蝦餅','花枝蝦漿','花枝漿','飛魚卵墨魚漿',
                    '澎湖手工魚粿','手工黑輪','狗母魚丸','飛魚卵香腸','墨魚香腸');
+
+-- 豪哥鮮遞 數據蒐集（2026-12-19）：匿名行為事件、來源追蹤、轉換漏斗、重複下單防護。
+-- 只記錄匿名事件（隨機 session 編號、點了哪個品項、從哪個渠道來），不記錄姓名、電話、地址。
+-- 可以重複執行。
+
+create table if not exists ny_events (
+  id         bigint generated always as identity primary key,
+  session_id text not null,
+  event      text not null check (event in ('page_view','category_select','view_item','add_to_cart','begin_checkout','purchase')),
+  item       text not null default '',
+  qty        int  not null default 0,
+  source     text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists ny_events_time on ny_events(created_at);
+create index if not exists ny_events_session on ny_events(session_id);
+alter table ny_events enable row level security;
+drop policy if exists admin_all on ny_events;
+create policy admin_all on ny_events for all to authenticated using (is_admin()) with check (is_admin());
+grant select, insert, update, delete on ny_events to authenticated;
+
+-- 網站寫入事件：只能新增、欄位有長度限制、每個 session 一天最多 400 筆
+create or replace function ny_track(p_session text, p_event text, p_item text default '', p_qty int default 0, p_source text default '')
+returns void language plpgsql volatile security definer set search_path = public as $$
+begin
+  if p_session !~ '^[a-z0-9]{8,32}$' then return; end if;
+  if p_event not in ('page_view','category_select','view_item','add_to_cart','begin_checkout','purchase') then return; end if;
+  if (select count(*) from ny_events where session_id = p_session and created_at > now() - interval '24 hours') >= 400 then return; end if;
+  insert into ny_events (session_id, event, item, qty, source)
+  values (p_session, p_event, left(coalesce(p_item, ''), 40), greatest(0, least(coalesce(p_qty, 0), 50)),
+          lower(left(regexp_replace(coalesce(p_source, ''), '[^A-Za-z0-9_-]', '', 'g'), 30)));
+end $$;
+revoke all on function ny_track(text, text, text, int, text) from public;
+grant execute on function ny_track(text, text, text, int, text) to anon, authenticated;
+
+-- 轉換漏斗報表（只有管理員能看）
+create or replace function ny_funnel(p_from date default null) returns json
+language plpgsql stable security definer set search_path = public as $$
+declare r json; v_from timestamptz := coalesce(p_from, '2026-12-01')::timestamptz;
+begin
+  if not is_admin() and session_user not in ('postgres', 'supabase_admin') then raise exception 'NOT_ADMIN'; end if;
+  with e as (select * from ny_events where created_at >= v_from),
+  buy as (
+    select e.session_id, e.source, o.id as order_id, o.total, o.status
+    from e join ny_orders o on o.code = e.item where e.event = 'purchase' and o.status <> 'cancelled'
+  ),
+  steps as (
+    select ev, (select count(distinct session_id) from e where e.event = ev) as sessions
+    from unnest(array['page_view','view_item','add_to_cart','begin_checkout','purchase']) with ordinality as t(ev, ord)
+    order by ord
+  )
+  select json_build_object(
+    'from', v_from,
+    'steps', (select json_agg(json_build_object('event', ev, 'sessions', sessions)) from steps),
+    'fulfilled', (select count(*) from buy where status = 'shipped'),
+    'sources', coalesce((select json_agg(x order by x.sessions desc) from (
+        select coalesce(nullif(s.source, ''), '（直接進站）') as source,
+               count(distinct s.session_id) as sessions,
+               count(distinct b.order_id) as orders,
+               coalesce(sum(b.total), 0) as revenue
+        from (select distinct session_id, first_value(source) over (partition by session_id order by created_at) as source from e) s
+        left join buy b on b.session_id = s.session_id
+        group by 1) x), '[]'::json),
+    'categories', coalesce((select json_agg(x order by x.n desc) from (
+        select item as category, count(distinct session_id) as n from e where event = 'category_select' group by 1) x), '[]'::json),
+    'items', coalesce((select json_agg(x order by x.ordered desc, x.carts desc) from (
+        select i.item,
+               count(distinct i.session_id) filter (where i.event = 'view_item') as views,
+               count(distinct i.session_id) filter (where i.event = 'add_to_cart') as carts,
+               coalesce((select sum(l.qty) from ny_order_lines l join ny_orders o on o.id = l.order_id
+                          where o.status <> 'cancelled' and o.created_at >= v_from and l.name = i.item), 0) as ordered
+        from e i where i.event in ('view_item','add_to_cart') and i.item <> '' group by i.item) x), '[]'::json),
+    'orders', (select count(*) from ny_orders where status <> 'cancelled' and created_at >= v_from),
+    'avg_order', (select coalesce(round(avg(total)), 0) from ny_orders where status <> 'cancelled' and created_at >= v_from),
+    'addon_rate', (select case when count(*) = 0 then 0 else round(100.0 * count(*) filter (where exists (
+        select 1 from ny_order_lines l where l.order_id = o.id and l.catalog_id is not null)) / count(*)) end
+        from ny_orders o where o.status <> 'cancelled' and o.created_at >= v_from)
+  ) into r;
+  return r;
+end $$;
+revoke all on function ny_funnel(date) from public, anon;
+grant execute on function ny_funnel(date) to authenticated;

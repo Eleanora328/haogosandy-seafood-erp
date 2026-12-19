@@ -148,6 +148,7 @@ a{color:inherit}
 /* cart + checkout */
 .cart{position:fixed;left:50%;bottom:16px;transform:translate(-50%,150%);z-index:20;width:min(calc(100% - 24px),640px);background:var(--navy);color:#fff;border-radius:999px;padding:8px 8px 8px 24px;display:flex;align-items:center;gap:12px;box-shadow:0 18px 40px -12px rgb(7 18 38/.6);transition:transform .35s cubic-bezier(.3,1.3,.5,1)}
 .cart.show{transform:translate(-50%,0)}
+.cart.show.away{transform:translate(-50%,150%)}
 .cart span{flex:1;font-size:15px;line-height:1.3}.cart b{font-size:18px}
 .chk{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;margin-top:26px}
 @media(min-width:880px){.chk{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}}
@@ -158,6 +159,7 @@ a{color:inherit}
 .sum li span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .total{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;font-size:24px;font-weight:700}
 .fld{display:block;margin-bottom:16px}
+[hidden]{display:none!important}
 .fld>span{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
 .fld input,.fld select,.fld textarea{width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg);font-size:16px}
 .fld textarea{min-height:80px;resize:vertical}
@@ -258,6 +260,16 @@ const ls = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e
 const C = window.HAOGE_CONFIG || {};
 const live = !!(window.supabase && C.supabaseUrl && C.supabaseKey && !/YOUR/.test(C.supabaseUrl + C.supabaseKey));
 let sb = null; try { if (live) sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: false } }); } catch (e) {}
+
+/* ---------- 匿名數據蒐集：只記錄行為，不記錄姓名電話地址 ---------- */
+const ss = { get(k){ try { return sessionStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { sessionStorage.setItem(k, v); } catch(e){} } };
+const SID = ss.get('hg-sid') || (() => { const v = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => (b % 36).toString(36)).join(''); ss.set('hg-sid', v); return v; })();
+const SRC = (() => { const u = new URLSearchParams(location.search), v = (u.get('src') || u.get('utm_source') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30); if (v) ss.set('hg-src', v); return v || ss.get('hg-src') || ''; })();
+const seen = new Set();
+function track(ev, item = '', qty = 0, once = false) {
+  if (once) { const k = ev + '|' + item; if (seen.has(k)) return; seen.add(k); }
+  if (!sb) return; try { sb.rpc('ny_track', { p_session: SID, p_event: ev, p_item: String(item).slice(0, 40), p_qty: qty, p_source: SRC }).then(() => {}, () => {}); } catch (e) {}
+}
 let D = null, cart = ls.get('hg-ny-cart') || {}, filter = 'all', sending = false;
 
 const USES = [['all','全部年菜','14 道一次看'],['cold','開胃冷盤','冰涼上桌、配酒宴客'],['soup','圍爐湯品','加熱即是一鍋好湯'],['main','年菜主菜','年夜飯的大菜'],['gift','適合送禮','體面的伴手禮']];
@@ -338,6 +350,7 @@ function renderGrid() {
   document.querySelectorAll('.card').forEach((c, i) => { c.style.transitionDelay = (i % 3) * 80 + 'ms'; io ? io.observe(c) : c.classList.add('in'); });
 }
 function setQty(id, d) {
+  if (d > 0) { const it = itemOf(id); if (it) track('add_to_cart', it.name, 1); }
   let q = Math.max(0, Math.min(50, (cart[id] || 0) + d)); if (q) cart[id] = q; else delete cart[id]; saveCart();
   document.querySelectorAll(`.step[data-sid="${CSS.escape(id)}"] b`).forEach(b => { b.textContent = q; });
   const c = document.querySelector(`#grid .card[data-id="${CSS.escape(id)}"]`); if (c) { c.classList.toggle('on', q > 0); c.querySelector('.step b').textContent = q; }
@@ -354,7 +367,7 @@ function renderCart() {
   $('#sumBox').innerHTML = `<ul class="sum">${L.map(l => `<li><span>${esc(l.p.name)}${unitOf(l.p) ? '（' + esc(unitOf(l.p)) + '）' : ''} × ${l.q}</span><span>${money(l.p.price * l.q)}</span></li>`).join('')}</ul><div class="total"><span>合計</span><span>${money(total())}</span></div>`;
 }
 function renderForm() {
-  const me = ls.get('hg-ny-me') || {};
+  let me = ls.get('hg-ny-me') || {}; if (!me.t || Date.now() - me.t > 30 * 864e5) me = {};
   $('#chkBox').innerHTML = `<div class="panel"><h3>你的年菜</h3><div id="sumBox"></div><p class="small" style="margin:14px 0 0">${fmtD(D.ship_from)} 起陸續出貨。送出後我們會再與你確認訂單細節。</p></div>
   <form class="panel" id="f" novalidate><h3>訂購人資料</h3>
    <div class="two"><label class="fld"><span>姓名</span><input id="fName" maxlength="30" autocomplete="name" value="${esc(me.name || '')}"></label><label class="fld"><span>手機</span><input id="fPhone" inputmode="tel" autocomplete="tel" maxlength="15" value="${esc(me.phone || '')}" placeholder="0912345678"></label></div>
@@ -363,11 +376,12 @@ function renderForm() {
    <label class="fld" id="addrBox" ${me.method === 'delivery' ? '' : 'hidden'}><span>宅配地址</span><input id="fAddr" maxlength="150" autocomplete="street-address" value="${esc(me.addr || '')}"></label>
    <label class="fld"><span>希望取貨／到貨日（選填，${fmtD(D.ship_from)} 之後）</span><input type="date" id="fDate" min="${esc(D.ship_from)}"></label>
    <label class="fld"><span>備註（選填）</span><textarea id="fNote" maxlength="300" placeholder="例如：要送禮、希望分開包裝"></textarea></label>
-   <details class="small" style="margin:4px 0 8px"><summary style="cursor:pointer">個人資料蒐集告知（點開閱讀）</summary><p style="margin:8px 0 0">蒐集者：豪哥鮮遞。目的：處理本次年菜訂單的聯絡、出貨與售後服務。項目：姓名、手機、LINE 名稱、地址、備註。期間：至 2027/3/31 止，之後刪除電話、地址等可識別資料，只保留品項與金額做統計。對象與地區：僅豪哥鮮遞人員在台灣使用，不提供給第三方（宅配時提供收件資料給貨運業者）。你可以隨時在 LINE 群組請我們查詢、更正或刪除你的資料；不提供資料將無法完成訂購。</p></details>
+   <details class="small" style="margin:4px 0 8px"><summary style="cursor:pointer">個人資料蒐集告知（點開閱讀）</summary><p style="margin:8px 0 0">蒐集者：豪哥鮮遞。目的：處理本次年菜訂單的聯絡、出貨與售後服務。項目：姓名、手機、LINE 名稱、地址、備註。期間：至 2027/3/31 止，之後刪除電話、地址等可識別資料，只保留品項與金額做統計。對象與地區：僅豪哥鮮遞人員在台灣使用，不提供給第三方（宅配時提供收件資料給貨運業者）。你可以隨時在 LINE 群組請我們查詢、更正或刪除你的資料；不提供資料將無法完成訂購。另外，網站會匿名記錄瀏覽與點擊（例如看了哪些菜、從哪個連結進來），不含姓名、電話、地址，只用來改善菜單。</p></details>
    <label class="ck small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="fAgree" style="margin-top:3px">我已閱讀個人資料蒐集告知，同意豪哥鮮遞為處理本次訂單使用以上資料。</label>
    <p class="err" id="fErr"></p>
    <button class="btn red" style="width:100%" type="submit" id="fBtn">送出年菜訂單</button></form>`;
   $('#f').addEventListener('submit', submit);
+  $('#f').addEventListener('focusin', () => track('begin_checkout', '', 0, true));
   $('#f').addEventListener('change', e => { if (e.target.name === 'm') $('#addrBox').hidden = e.target.value !== 'delivery'; });
 }
 const ERR = { CLOSED: '年菜預購已經截止了，謝謝你的支持！', BAD_NAME: '請填寫姓名', BAD_PHONE: '請填寫正確的手機號碼', BAD_ADDRESS: '選擇宅配請填寫完整地址', BAD_DATE: '希望日期要在出貨日之後', NO_ITEMS: '還沒有選任何年菜', BAD_ITEM: '菜單剛剛有更新，請重新整理頁面', BAD_QTY: '數量不正確', TOO_MANY: '這支手機今天已經下過 3 筆訂單了，要加訂請在 LINE 群組告訴我們', BUSY: '現在下單的人比較多，請過幾分鐘再試一次', AGREE: '請先勾選同意個人資料蒐集告知', NEED_NY: '常備菜單是跟年菜一起加購的，請至少選一道年菜；只想買常備品可以到首頁每週訂購' };
@@ -390,7 +404,8 @@ async function submit(e) {
   else res = { code: 'DEMO' + Math.random().toString(36).slice(2,6).toUpperCase(), name: a.p_name, method, status: 'new', total: total(), lines: lines().map(l => ({ name: l.p.name, weight: l.p.weight, price: l.p.price, qty: l.q })) };
   sending = false; $('#fBtn').disabled = false; $('#fBtn').textContent = '送出年菜訂單';
   if (!res) { err.textContent = errText(msg); return; }
-  ls.set('hg-ny-me', { name: a.p_name, phone: a.p_phone, line: a.p_line_name, group: a.p_group, method, addr: a.p_address });
+  ls.set('hg-ny-me', { t: Date.now(), name: a.p_name, phone: a.p_phone, line: a.p_line_name, group: a.p_group, method, addr: a.p_address });
+  track('purchase', res.code);
   ls.set('hg-ny-last', res.code);
   cart = {}; saveCart(); const sec = $('#checkout'); sec.dataset.done = '1';
   $('#chkBox').innerHTML = `<div class="panel receipt" style="grid-column:1/-1;max-width:620px;margin:auto;width:100%">${receipt(res, true)}</div>`;
@@ -414,12 +429,14 @@ async function load() {
   if (D.notice) { $('#notice').hidden = false; $('#notice').textContent = D.notice; }
   for (const id in cart) if (!itemOf(id)) delete cart[id];
   renderUses(); renderGrid(); renderCart(); tick();
+  track('page_view', location.hash.replace('#', '').slice(0, 30));
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(x => $('#cart').classList.toggle('away', x.isIntersecting)), { threshold: 0 }).observe($('#checkout'));
 }
 document.addEventListener('click', e => {
-  const fl = e.target.closest('[data-flip]'); if (fl) { const ph = fl.closest('.ph'), on = ph.classList.toggle('show'); fl.querySelector('img').src = on ? (ph.dataset.a || 'ny/ill/' + ph.closest('.card').dataset.slug + '.svg') : ph.querySelector('.real').src; fl.querySelector('span').textContent = on ? (ph.dataset.alab || '看示意') : '看實品'; return; }
-  const rc = e.target.closest('[data-recipe]'); if (rc) { openRecipe(rc.dataset.recipe); return; }
+  const fl = e.target.closest('[data-flip]'); if (fl) { { const c = fl.closest('.card'), n = c && c.querySelector('h3'); if (n) track('view_item', n.textContent, 0, true); } const ph = fl.closest('.ph'), on = ph.classList.toggle('show'); fl.querySelector('img').src = on ? (ph.dataset.a || 'ny/ill/' + ph.closest('.card').dataset.slug + '.svg') : ph.querySelector('.real').src; fl.querySelector('span').textContent = on ? (ph.dataset.alab || '看示意') : '看實品'; return; }
+  const rc = e.target.closest('[data-recipe]'); if (rc) { const h = HOME.flatMap(g => g.items).find(x => x.id === rc.dataset.recipe); if (h) track('view_item', h.name, 0, true); openRecipe(rc.dataset.recipe); return; }
   const q = e.target.closest('[data-q]'); if (q) { const sd = q.closest('[data-sid]'); setQty(sd ? sd.dataset.sid : q.closest('.card').dataset.id, +q.dataset.q); return; }
-  const f = e.target.closest('[data-f]'); if (f) { filter = f.dataset.f; renderUses(); renderGrid(); }
+  const f = e.target.closest('[data-f]'); if (f) { track('category_select', f.dataset.f, 0, true); filter = f.dataset.f; renderUses(); renderGrid(); }
 });
 $('#lookForm').addEventListener('submit', async e => {
   e.preventDefault(); const code = $('#lookCode').value.trim().toUpperCase(), out = $('#lookOut');
