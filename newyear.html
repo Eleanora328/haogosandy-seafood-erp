@@ -94,6 +94,10 @@ a{color:inherit}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .thumb span{position:absolute;left:0;right:0;bottom:0;background:rgb(11 27 51/.72);color:#fff;font-size:11px;text-align:center;line-height:1.6}
 
+.stHead{margin:56px 0 4px;padding-top:40px;border-top:1px solid var(--line)}
+.ph.ic{display:grid;place-items:center;background:radial-gradient(120% 90% at 30% 20%,#1d3a66,#0b1b33)}
+.ph.ic .ic{width:42%;height:auto;color:#f5f2ec;opacity:.92;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.card:hover .ph.ic .ic{transform:scale(1.06) rotate(-3deg)}
 .ph .wt{position:absolute;left:12px;bottom:12px;background:rgb(11 27 51/.78);color:#fff;font-size:13px;padding:3px 10px;border-radius:99px;backdrop-filter:blur(4px)}
 .ph .gift{position:absolute;right:12px;top:12px;background:var(--red);color:#fff;font-size:13px;padding:3px 10px;border-radius:99px}
 .cb{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
@@ -178,6 +182,10 @@ footer a{color:var(--pearl)}
       <div class="notice" id="notice" hidden></div>
       <div class="uses" id="uses"></div>
       <div class="grid" id="grid"><p class="empty">讀取中…</p></div>
+      <div id="stBox" hidden>
+        <div class="stHead"><span class="eyebrow">每週都有・一起加購</span><h2>常備菜單</h2><p class="lead">澎湖手作加工品，跟年菜一起出貨，不用另外跑一趟。</p></div>
+        <div class="grid" id="grid2"></div>
+      </div>
     </div>
   </section>
 
@@ -204,6 +212,7 @@ footer a{color:var(--pearl)}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script src="icons.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -221,13 +230,15 @@ const USES = [['all','全部年菜','14 道一次看'],['cold','開胃冷盤','�
 function demo() {
   const P = [['wuwei-mushroom','五味海香菇','300克',200,'cold','酸甜微辣的五味醬，冰涼直接上桌就是開胃前菜。',['開胃','下酒']],['thai-mushroom','泰式海香菇','300克',200,'cold','酸辣泰式風味，配酒、配飯都適合。',['開胃','下酒']],['basil-mushroom','塔香海香菇','300克',200,'cold','九層塔香氣十足，熱炒風味的下酒菜。',['下酒']],['wuwei-scallop','五味帆立貝','300克',300,'cold','帆立貝拌五味醬，宴客冷盤的體面選擇。',['宴客','送禮']],['wuwei-whelk','五味鳳螺','300克',300,'cold','鳳螺口感Q彈，五味醬酸甜帶辣。',['下酒']],['spicy-abalone','辣味鮑魚燒','300克',350,'cold','整顆鮑魚辣燒入味，年菜桌上的亮點。',['宴客','送禮']],['drunken-shrimp','花雕醉蝦','450克',350,'cold','花雕酒香搭紅棗、枸杞，冰鎮後風味最好。',['宴客','送禮']],['octopus-garlic-soup','石巨螺肉蒜','1500克',360,'soup','澎湖風味螺肉蒜，加熱就是年夜飯的一鍋好湯。',['圍爐']],['tripe-soup','豬肚四寶湯','1500克',360,'soup','大份量湯品，加熱就能全家分享。',['圍爐']],['herbal-heart-soup','藥膳豬心湯','1500克',360,'soup','藥膳湯品，冬天圍爐剛剛好。',['圍爐']],['shrimp-thick-soup','蝦仁海鮮羹','1050克',300,'soup','料多實在的海鮮羹，加熱即可上桌。',['圍爐']],['pork-knuckle','筍香封元蹄','1400克',600,'main','封肉元蹄佐筍絲，年夜飯的經典大菜。',['年菜','送禮']],['octopus-braised-pork','石巨蒜滷肉','600克',450,'main','澎湖石巨與五花肉一起滷，鹹香下飯。',['年菜']],['sakura-rice','櫻花蝦米糕','1550克',480,'main','櫻花蝦米糕，退冰後完全加熱即可享用。',['年菜','送禮']]];
   return { title: '新春年菜預購', order_deadline: '2027-01-05', ship_from: '2027-01-12', notice: '預購日期與出貨日如有調整，會在 LINE 群組另行通知。', accepting: true,
-    products: P.map(([slug,name,weight,price,category,blurb,tags]) => ({ id: slug, slug, name, weight, price, category, blurb, tags })), groups: [{ id: 'g1', name: '竹北＋桃園團' }, { id: 'g2', name: '本舖' }] };
+    products: P.map(([slug,name,weight,price,category,blurb,tags]) => ({ id: slug, slug, name, weight, price, category, blurb, tags })), groups: [{ id: 'g1', name: '竹北＋桃園團' }, { id: 'g2', name: '本舖' }],
+    standing: [['st1','花枝漿','一包',110,'cuttle','現打花枝漿，煮湯煎餅都好用'],['st2','花枝丸','一包',300,'ball','整塊花枝打漿'],['st3','花枝排','一包',300,'cuttle','厚切下鍋煎，外酥內Q'],['st4','狗母魚丸','一包',100,'ball','澎湖古早味魚丸']].map(([id,name,spec,price,icon,description]) => ({ id, name, spec, price, icon, description })) };
 }
 
 /* 梅花瓣 */
 (function () { const box = $('#petals'); let h = ''; for (let i = 0; i < 14; i++) { const s = 10 + (i * 7) % 12, x = (i % 2 ? -1 : 1) * (40 + (i * 37) % 120), d = 12 + (i * 5) % 10, dl = -((i * 2.7) % 18), left = (i * 71) % 100; h += `<span class="pt" style="left:${left}%;--s:${s}px;--x:${x}px;--d:${d}s;--dl:${dl}s"><svg viewBox="0 0 20 20"><path d="M10 1c3 3 4 6 0 9-4-3-3-6 0-9z M10 10c4-1 7 0 8 4-4 1-7 0-8-4z M10 10c-4-1-7 0-8 4 4 1 7 0 8-4z M10 10c2 3 1 6-3 7 0-3 1-6 3-7z M10 10c-2 3-1 6 3 7 0-3-1-6-3-7z" fill="${i % 3 ? '#f6d5d0' : '#f5f2ec'}" opacity=".9"/><circle cx="10" cy="10" r="1.6" fill="#c8372d"/></svg></span>`; } box.innerHTML = h; })();
 
-const itemOf = id => (D.products || []).find(p => p.id === id);
+const itemOf = id => (D.products || []).find(p => p.id === id) || (D.standing || []).find(p => p.id === id);
+const unitOf = p => p.weight || p.spec || '';
 const lines = () => Object.entries(cart).map(([id,q]) => ({ p: itemOf(id), q })).filter(l => l.p && l.q > 0);
 const total = () => lines().reduce((s,l) => s + l.p.price * l.q, 0);
 const saveCart = () => ls.set('hg-ny-cart', cart);
@@ -242,6 +253,12 @@ function renderGrid() {
     <div class="ph"><img class="ill" src="ny/ill/${esc(p.slug)}.svg" alt="${esc(p.name)}加熱後示意圖" loading="lazy"><img class="real" src="ny/${esc(p.slug)}.jpg" alt="${esc(p.name)}實品照片" loading="lazy"><span class="mode"><span class="a">加熱後示意</span><span class="b">實品包裝</span></span><button type="button" class="thumb" data-flip aria-label="切換${esc(p.name)}的示意圖和實品照片"><img src="ny/${esc(p.slug)}.jpg" alt="" loading="lazy"><span>看實品</span></button><span class="wt">${esc(p.weight)}</span>${(p.tags || []).includes('送禮') ? '<span class="gift">適合送禮</span>' : ''}</div>
     <div class="cb"><h3>${esc(p.name)}</h3><p>${esc(p.blurb)}</p><div class="tags">${(p.tags || []).filter(t => t !== '送禮').map(t => `<i>${esc(t)}</i>`).join('')}</div>
     <div class="cf"><span class="price">${money(p.price)}</span>${can ? `<div class="step"><button type="button" data-q="-1" aria-label="減少 ${esc(p.name)}">−</button><b>${q}</b><button type="button" data-q="1" aria-label="增加 ${esc(p.name)}">+</button></div>` : '<span class="small">預購已截止</span>'}</div></div></article>`; }).join('') : '<p class="empty">這個分類目前沒有品項</p>';
+  const S = D.standing || [];
+  $('#stBox').hidden = !S.length;
+  $('#grid2').innerHTML = S.map(p => { const q = cart[p.id] || 0; return `<article class="card${q ? ' on' : ''}" data-id="${esc(p.id)}">
+    <div class="ph ic">${window.hgIcon ? window.hgIcon(p.icon) : ''}<span class="wt">${esc(p.spec)}</span></div>
+    <div class="cb"><h3>${esc(p.name)}</h3><p>${esc(p.description)}</p><div class="tags"><i>常備</i><i>加購</i></div>
+    <div class="cf"><span class="price">${money(p.price)}</span>${can ? `<div class="step"><button type="button" data-q="-1" aria-label="減少 ${esc(p.name)}">−</button><b>${q}</b><button type="button" data-q="1" aria-label="增加 ${esc(p.name)}">+</button></div>` : '<span class="small">預購已截止</span>'}</div></div></article>`; }).join('');
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 }) : null;
   document.querySelectorAll('.card').forEach((c, i) => { c.style.transitionDelay = (i % 3) * 80 + 'ms'; io ? io.observe(c) : c.classList.add('in'); });
 }
@@ -253,11 +270,11 @@ function setQty(id, d) {
 function renderCart() {
   const L = lines(), n = L.reduce((s,l) => s + l.q, 0);
   $('#cart').classList.toggle('show', n > 0 && D.accepting && !$('#checkout').dataset.done);
-  $('#cartTxt').innerHTML = n ? `已選 ${L.length} 道・${n} 份<br><b>${money(total())}</b>` : '';
+  $('#cartTxt').innerHTML = n ? `已選 ${L.length} 項・${n} 份<br><b>${money(total())}</b>` : '';
   const sec = $('#checkout'); if (sec.dataset.done) return;
   if (!n) { sec.hidden = true; return; }
   sec.hidden = false; if (!$('#fName')) renderForm();
-  $('#sumBox').innerHTML = `<ul class="sum">${L.map(l => `<li><span>${esc(l.p.name)}（${esc(l.p.weight)}）× ${l.q}</span><span>${money(l.p.price * l.q)}</span></li>`).join('')}</ul><div class="total"><span>合計</span><span>${money(total())}</span></div>`;
+  $('#sumBox').innerHTML = `<ul class="sum">${L.map(l => `<li><span>${esc(l.p.name)}（${esc(unitOf(l.p))}）× ${l.q}</span><span>${money(l.p.price * l.q)}</span></li>`).join('')}</ul><div class="total"><span>合計</span><span>${money(total())}</span></div>`;
 }
 function renderForm() {
   const me = ls.get('hg-ny-me') || {};
@@ -276,7 +293,7 @@ function renderForm() {
   $('#f').addEventListener('submit', submit);
   $('#f').addEventListener('change', e => { if (e.target.name === 'm') $('#addrBox').hidden = e.target.value !== 'delivery'; });
 }
-const ERR = { CLOSED: '年菜預購已經截止了，謝謝你的支持！', BAD_NAME: '請填寫姓名', BAD_PHONE: '請填寫正確的手機號碼', BAD_ADDRESS: '選擇宅配請填寫完整地址', BAD_DATE: '希望日期要在出貨日之後', NO_ITEMS: '還沒有選任何年菜', BAD_ITEM: '菜單剛剛有更新，請重新整理頁面', BAD_QTY: '數量不正確', TOO_MANY: '這支手機今天已經下過 3 筆訂單了，要加訂請在 LINE 群組告訴我們', BUSY: '現在下單的人比較多，請過幾分鐘再試一次', AGREE: '請先勾選同意個人資料蒐集告知' };
+const ERR = { CLOSED: '年菜預購已經截止了，謝謝你的支持！', BAD_NAME: '請填寫姓名', BAD_PHONE: '請填寫正確的手機號碼', BAD_ADDRESS: '選擇宅配請填寫完整地址', BAD_DATE: '希望日期要在出貨日之後', NO_ITEMS: '還沒有選任何年菜', BAD_ITEM: '菜單剛剛有更新，請重新整理頁面', BAD_QTY: '數量不正確', TOO_MANY: '這支手機今天已經下過 3 筆訂單了，要加訂請在 LINE 群組告訴我們', BUSY: '現在下單的人比較多，請過幾分鐘再試一次', AGREE: '請先勾選同意個人資料蒐集告知', NEED_NY: '常備菜單是跟年菜一起加購的，請至少選一道年菜；只想買常備品可以到首頁每週訂購' };
 const errText = m => { for (const k in ERR) if (String(m).includes(k)) return ERR[k]; return '送出失敗，請稍後再試，或在 LINE 群組告訴我們'; };
 async function submit(e) {
   e.preventDefault(); if (sending) return;
@@ -289,6 +306,7 @@ async function submit(e) {
   if (!$('#fAgree').checked) return err.textContent = ERR.AGREE;
   if (method === 'delivery' && a.p_address.length < 6) return err.textContent = ERR.BAD_ADDRESS;
   if (!a.p_items.length) return err.textContent = ERR.NO_ITEMS;
+  if (!lines().some(l => (D.products || []).includes(l.p))) return err.textContent = ERR.NEED_NY;
   sending = true; $('#fBtn').disabled = true; $('#fBtn').textContent = '送出中…';
   let res = null, msg = '';
   if (sb) { const { data, error } = await sb.rpc('place_ny_order', a); if (error) msg = error.message; else res = data; }

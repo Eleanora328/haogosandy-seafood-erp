@@ -53,6 +53,7 @@ create table if not exists ny_order_lines (
   qty        int  not null check (qty > 0)
 );
 create index if not exists ny_lines_order on ny_order_lines(order_id);
+alter table ny_order_lines add column if not exists catalog_id uuid references catalog(id) on delete set null;
 
 do $$
 declare t text;
@@ -92,6 +93,9 @@ language sql stable security definer set search_path = public as $$
     'accepting', s.is_open and (now() at time zone 'Asia/Taipei')::date <= s.order_deadline,
     'products', coalesce((select json_agg(json_build_object('id', p.id, 'slug', p.slug, 'name', p.name, 'weight', p.weight,
         'price', p.price, 'category', p.category, 'blurb', p.blurb, 'tags', p.tags) order by p.sort) from ny_products p where p.active), '[]'::json),
+    'standing', coalesce((select json_agg(json_build_object('id', c.id, 'name', c.name, 'spec', c.spec, 'price', c.price,
+        'icon', c.icon, 'description', c.description) order by c.sort) from catalog c
+        where c.active and c.category = 'standing' and c.price > 0 and not c.weigh), '[]'::json),
     'groups', coalesce((select json_agg(json_build_object('id', g.id, 'name', g.name) order by g.sort) from groups g where g.active), '[]'::json))
   from ny_settings s where s.id = 1
 $$;
@@ -115,8 +119,13 @@ begin
   if p_want_date is not null and p_want_date < s.ship_from then raise exception 'BAD_DATE'; end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 or jsonb_array_length(p_items) > 30 then raise exception 'NO_ITEMS'; end if;
   if exists (select 1 from jsonb_array_elements(p_items) e where (e->>'qty')::int not between 1 and 50) then raise exception 'BAD_QTY'; end if;
-  select count(*) into v_cnt from ny_products p
-   where p.active and p.id::text in (select e->>'id' from jsonb_array_elements(p_items) e);
+  select (select count(*) from ny_products p where p.active and p.id::text in (select e->>'id' from jsonb_array_elements(p_items) e))
+       + (select count(*) from catalog c where c.active and c.category = 'standing' and c.price > 0 and not c.weigh
+            and c.id::text in (select e->>'id' from jsonb_array_elements(p_items) e))
+    into v_cnt;
+  if not exists (select 1 from ny_products p where p.active and p.id::text in (select e->>'id' from jsonb_array_elements(p_items) e)) then
+    raise exception 'NEED_NY';
+  end if;
   if v_cnt <> (select count(distinct e->>'id') from jsonb_array_elements(p_items) e) then raise exception 'BAD_ITEM'; end if;
   if p_group is not null and not exists (select 1 from groups where id = p_group) then p_group := null; end if;
 
@@ -126,10 +135,14 @@ begin
           p_want_date, left(btrim(coalesce(p_note,'')), 300))
   returning * into o;
 
-  insert into ny_order_lines (order_id, product_id, name, weight, price, qty)
-  select o.id, p.id, p.name, p.weight, p.price, x.qty
+  insert into ny_order_lines (order_id, product_id, catalog_id, name, weight, price, qty)
+  select o.id, p.id, null, p.name, p.weight, p.price, x.qty
   from (select (e->>'id')::uuid as id, sum((e->>'qty')::int)::int as qty from jsonb_array_elements(p_items) e group by 1) x
-  join ny_products p on p.id = x.id;
+  join ny_products p on p.id = x.id
+  union all
+  select o.id, null, c.id, c.name, c.spec, c.price, x.qty
+  from (select (e->>'id')::uuid as id, sum((e->>'qty')::int)::int as qty from jsonb_array_elements(p_items) e group by 1) x
+  join catalog c on c.id = x.id and c.category = 'standing';
 
   select coalesce(sum(price * qty), 0) into v_total from ny_order_lines where order_id = o.id;
   update ny_orders set total = v_total where id = o.id;
@@ -178,4 +191,4 @@ revoke all on function ny_digest(text,boolean) from public;
 grant execute on function get_newyear() to anon, authenticated;
 grant execute on function get_ny_order(text) to anon, authenticated;
 grant execute on function place_ny_order(text,text,text,jsonb,text,date,text,text,uuid) to anon, authenticated;
-grant execute on function ny_digest(text,boolean) to anon, authenticated;
+-- ny_digest 不開放給 anon（自動寄信暫停中；要開再 grant）
