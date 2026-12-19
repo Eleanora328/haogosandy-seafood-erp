@@ -194,6 +194,18 @@ footer .links a:hover{border-color:var(--pearl)}
 .toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-160%);opacity:0;background:var(--navy);color:#fff;padding:12px 22px;border-radius:999px;z-index:30;transition:transform .3s;max-width:90vw;text-align:center}
 .toast.show{transform:translate(-50%,0);opacity:1}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.mark .ink{-webkit-mask:none;mask:none}.mark,.mark .fish,.hero h1,.hero .tag,.hero .meta,.hero .acts,.status{opacity:1}.tile .ic *{stroke-dashoffset:0}.sw{display:none}}
+.pay{text-align:left;margin-top:18px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.pay h4{margin:0 0 8px;font-size:15px}
+.pay dl{display:grid;grid-template-columns:4em 1fr;gap:6px 10px;margin:0 0 8px;font-size:14px}.pay dt{color:var(--mute)}.pay dd{margin:0}
+.pay .acct{letter-spacing:.08em;font-size:16px}
+.pay .mini{border:1px solid var(--line);background:#fff;border-radius:99px;padding:2px 10px;font-size:12px;cursor:pointer;margin-left:6px}
+.pay .small{font-size:13px;color:var(--mute);margin:6px 0 0}
+.payf{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px}.payf input{min-width:0;min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;font-size:16px}.payf .btn{min-height:46px;padding:0 18px}
+@media(max-width:520px){.payf{grid-template-columns:1fr 1fr}.payf .btn{grid-column:1/-1}}
+.paid{margin:10px 0 0;color:#2f7d4a;font-size:14px}
+#stChk{margin-top:28px}
+.meth{display:flex;gap:10px;flex-wrap:wrap}.meth input{width:18px;height:18px;min-height:0;margin:0;flex:none}.meth label{white-space:nowrap;display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
+[hidden]{display:none!important}
 </style></head>
 <body>
 <div class="preview" id="preview"></div>
@@ -264,7 +276,9 @@ footer .links a:hover{border-color:var(--pearl)}
 
       <div class="sub" id="standing">
         <div class="mhead"><div><span class="eyebrow">每週都有</span><h2>常備菜單</h2></div><span class="wkline">澎湖手作加工品，漁獲少的週也吃得到</span></div>
+        <p class="lead" id="stLead" style="margin:-6px 0 18px">常備菜不用等場次，隨時可以訂；可以週四到店自取，也可以宅配。</p>
         <div class="grid" id="gStand"></div>
+        <div class="chk" id="stChk" hidden></div>
       </div>
     </div>
   </section>
@@ -354,6 +368,11 @@ document.addEventListener('click', e => {
 }, true);
 
 let shop = null, cart = {}, sending = false;
+/* 常備菜（預製品）：獨立購物車，跟年菜頁加購的訂單進到後台同一個「常備菜訂單」分頁 */
+let stand = null, scart = (() => { try { return JSON.parse(localStorage.getItem('hg-scart')) || {}; } catch (e) { return {}; } })(), sDone = null, sSending = false, sBegun = false;
+const sItem = id => (stand && stand.items || []).find(i => i.id === id);
+const sLines = () => Object.entries(scart).map(([id, q]) => ({ it: sItem(id), q })).filter(l => l.it && l.q > 0);
+const sSave = () => { try { localStorage.setItem('hg-scart', JSON.stringify(scart)); } catch (e) {} };
 
 /* ---------- 預覽用範例資料（尚未連上資料庫時） ---------- */
 function demoShop() {
@@ -412,6 +431,7 @@ function setQty(id, d) {
   const it = itemOf(id); if (!it) return;
   let q = (cart[id] || 0) + d; q = Math.max(0, Math.min(q, 50));
   if (it.remaining != null && q > it.remaining) { q = it.remaining; toast(`「${it.name}」只剩 ${it.remaining} 份`); }
+  if (d > 0 && q > (cart[id] || 0)) track('add_to_cart', it.name, 1);
   if (q) cart[id] = q; else delete cart[id];
   saveCart();
   const card = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
@@ -476,7 +496,7 @@ async function submit(e) {
   sending = false; $('#fBtn').disabled = false; $('#fBtn').textContent = '送出訂單';
   if (!res) { err.textContent = errText(msg); if (/SOLD_OUT|BAD_ITEM/.test(msg)) load(); return; }
   ls.set('hg-me', { name, tail, line: args.p_line_name, area: $('#fArea').value });
-  ls.set('hg-last', res.code);
+  ls.set('hg-last', res.code); track('purchase', res.code, L.reduce((s, l) => s + l.q, 0));
   cart = {}; saveCart();
   const sec = $('#checkout'); sec.dataset.done = '1';
   $('#chkBox').innerHTML = `<div class="panel receipt" style="grid-column:1/-1;max-width:620px;margin:auto;width:100%">${receipt(res, true)}</div>`;
@@ -498,10 +518,107 @@ function receipt(o, fresh) {
   <div class="acts">${fresh ? '<a class="btn navy" href="#catch" id="again">繼續加購</a>' : ''}${sv ? `<a class="btn navy" href="${esc(sv)}" target="_blank" rel="noopener">填寫顧客問卷</a>` : ''}</div>`;
 }
 
+/* ---------- 常備菜：菜單、購物車、結帳 ---------- */
+function renderStand() {
+  const box = $('#gStand'); if (!box) return;
+  if (!stand) { box.innerHTML = '<p class="empty">讀取中…</p>'; return; }
+  const can = !!stand.open;
+  $('#stLead').textContent = can ? '常備菜不用等場次，隨時可以訂；可以週四到店自取，也可以宅配。' : '常備菜線上預訂暫停中，請在 LINE 群組 +1。';
+  box.innerHTML = stand.items.length ? stand.items.map(i => card({ ...i, remaining: null, weigh: false, category: 'standing' }, can, false, true)).join('') : '<p class="empty">常備菜單整理中。</p>';
+  for (const id in scart) if (!sItem(id)) delete scart[id];
+  renderStChk();
+}
+function setSQty(id, d) {
+  const it = sItem(id); if (!it) return;
+  const q = Math.max(0, Math.min((scart[id] || 0) + d, 50));
+  if (d > 0 && q > (scart[id] || 0)) track('add_to_cart', it.name, 1);
+  if (q) scart[id] = q; else delete scart[id];
+  sSave();
+  const c = document.querySelector(`.card[data-st][data-id="${CSS.escape(id)}"]`);
+  if (c) { c.classList.toggle('on', q > 0); c.querySelector('.step b').textContent = q; }
+  if (sDone) { sDone = null; $('#stChk').innerHTML = ''; }
+  renderStChk();
+}
+function renderStChk() {
+  const box = $('#stChk'); if (!box) return;
+  if (sDone) { box.hidden = false; return; }
+  const L = sLines(), tot = L.reduce((s, l) => s + l.it.price * l.q, 0);
+  if (!L.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  const sum = `<h3>常備菜訂單</h3><ul class="sum">${L.map(l => `<li><span>${esc(l.it.name)}${l.it.spec ? `<small class="spec"> ${esc(l.it.spec)}</small>` : ''} × ${l.q}</span><span>${money(l.it.price * l.q)}</span></li>`).join('')}</ul><div class="total"><span>合計</span><span>${money(tot)}<small>宅配運費另計，我們會跟你確認</small></span></div>`;
+  if ($('#sForm')) { $('#sSum').innerHTML = sum; return; }
+  if (!sBegun) { sBegun = true; track('begin_checkout', 'standing', L.length); }
+  const me = ls.get('hg-me') || {};
+  box.innerHTML = `<div class="panel" id="sSum">${sum}</div>
+  <form class="panel" id="sForm" novalidate>
+    <h3>聯絡與取貨</h3>
+    <div class="two"><label class="fld"><span>姓名</span><input id="sName" maxlength="30" autocomplete="name" value="${esc(me.name || '')}" required></label>
+    <label class="fld"><span>手機</span><input id="sPhone" inputmode="tel" maxlength="13" autocomplete="tel" placeholder="0912345678" value="${esc(me.phone || '')}" required></label></div>
+    <div class="fld"><span>取貨方式</span><div class="meth"><label><input type="radio" name="sM" value="pickup" checked>週四到店自取</label><label><input type="radio" name="sM" value="delivery">宅配</label></div></div>
+    <label class="fld" id="sAddrW" hidden><span>宅配地址</span><input id="sAddr" maxlength="150" autocomplete="street-address"></label>
+    <label class="fld"><span>LINE 暱稱（選填）</span><input id="sLine" maxlength="40" value="${esc(me.line || '')}"></label>
+    <label class="fld"><span>備註（選填）</span><textarea id="sNote" maxlength="300" placeholder="例如：想在哪個週四取貨"></textarea></label>
+    <label class="ck"><input type="checkbox" id="sAgree">我同意豪哥鮮遞使用以上資料處理這筆訂單（聯絡、取貨、出貨），不會提供給第三方。</label>
+    <p class="err" id="sErr"></p>
+    <button class="btn navy" style="width:100%" type="submit" id="sBtn">送出常備菜訂單</button>
+    <p class="spec" style="text-align:center;margin:10px 0 0">送出後會拿到訂單編號，請截圖保存。</p>
+  </form>`;
+}
+const SERR = { CLOSED: '常備菜線上預訂暫停中，請在 LINE 群組 +1', BAD_NAME: '請填寫姓名', BAD_PHONE: '請填寫正確的手機號碼', BAD_ADDRESS: '請填寫完整的宅配地址', NO_ITEMS: '還沒有選任何品項', BAD_ITEM: '菜單剛剛有更新，請重新整理頁面', BAD_QTY: '數量不正確', TOO_MANY: '這支手機今天已經下了好幾筆訂單，有問題請在 LINE 群組聯絡我們', BUSY: '現在下單的人比較多，請過幾分鐘再試一次' };
+function sErrText(m) { m = String(m || ''); for (const k in SERR) if (m.includes(k)) return SERR[k]; return '送出失敗，請稍後再試，或直接在 LINE 群組 +1'; }
+async function sSubmit(e) {
+  e.preventDefault(); if (sSending) return;
+  const er = $('#sErr'); er.textContent = '';
+  const name = $('#sName').value.trim(), phone = $('#sPhone').value.replace(/[^0-9+]/g, ''), method = document.querySelector('input[name=sM]:checked').value, addr = $('#sAddr').value.trim();
+  const L = sLines();
+  if (!L.length) return er.textContent = SERR.NO_ITEMS;
+  if (!name) return er.textContent = SERR.BAD_NAME;
+  if (!/^\+?[0-9]{8,12}$/.test(phone)) return er.textContent = SERR.BAD_PHONE;
+  if (method === 'delivery' && addr.length < 6) return er.textContent = SERR.BAD_ADDRESS;
+  if (!$('#sAgree').checked) return er.textContent = '請勾選同意，我們才能處理這筆訂單';
+  const args = { p_name: name, p_phone: phone, p_method: method, p_items: L.map(l => ({ id: l.it.id, qty: l.q })), p_address: method === 'delivery' ? addr : '', p_note: $('#sNote').value.trim(), p_line_name: $('#sLine').value.trim() };
+  sSending = true; $('#sBtn').disabled = true; $('#sBtn').textContent = '送出中…';
+  let o = null, msg = '';
+  if (sb) { const { data, error } = await sb.rpc('place_standing_order', args); if (error) msg = error.message; else o = data; }
+  else o = { code: 'DEMO' + Math.random().toString(36).slice(2, 6).toUpperCase(), kind: 'standing', name, method, status: 'new', total: L.reduce((s, l) => s + l.it.price * l.q, 0), lines: L.map(l => ({ name: l.it.name, weight: l.it.spec, price: l.it.price, qty: l.q })), paid_last5: '', pay: { bank: '範例銀行（000）', account: '000123456789', holder: '豪哥鮮遞', note: '請在 3 天內轉帳，轉帳後回到這頁填寫帳號後五碼。' } };
+  sSending = false; $('#sBtn').disabled = false; $('#sBtn').textContent = '送出常備菜訂單';
+  if (!o) { er.textContent = sErrText(msg); if (/BAD_ITEM|CLOSED/.test(msg)) loadStand(); return; }
+  const me = ls.get('hg-me') || {}; ls.set('hg-me', { ...me, name, phone, tail: phone.slice(-3), line: args.p_line_name });
+  ls.set('hg-last', o.code); track('purchase', o.code, L.reduce((s, l) => s + l.q, 0));
+  scart = {}; sSave(); sDone = o.code; sBegun = false;
+  document.querySelectorAll('.card[data-st]').forEach(c => { c.classList.remove('on'); const b = c.querySelector('.step b'); if (b) b.textContent = '0'; });
+  const box = $('#stChk'); box.hidden = false;
+  box.innerHTML = `<div class="panel receipt" style="grid-column:1/-1;max-width:620px;margin:auto;width:100%">${nyReceipt(o, true)}</div>`;
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function nyReceipt(o, fresh) {
+  const st = { new: '已收到訂單', confirmed: '已確認', paid: '已付款', shipped: o.method === 'delivery' ? '已出貨' : '已取貨', cancelled: '已取消' }[o.status] || '已收到訂單';
+  return `${fresh ? '<h3>常備菜訂單已送出，謝謝你！</h3>' : `<h3>${esc(st)}</h3>`}
+  <p class="spec" style="margin:8px 0 0">訂單編號（請截圖保存）</p><div class="code">${esc(o.code)}</div>
+  <p class="spec" style="margin:0">${esc(o.name)}・${o.method === 'delivery' ? '宅配（運費另計，我們會在 LINE 或電話跟你確認）' : '週四到店自取'}</p>
+  <ul class="sum">${(o.lines || []).map(l => `<li><span>${esc(l.name)} × ${l.qty}</span><span>${money(l.price * l.qty)}</span></li>`).join('')}</ul>
+  <div class="total"><span>合計</span><span>${money(o.total)}</span></div>${payBox(o)}`;
+}
+function payBox(o) {
+  if (!o.pay || o.status === 'cancelled') return '';
+  if (o.status === 'paid' || o.status === 'shipped') return '<p class="paid">已確認收款，謝謝！</p>';
+  const P = o.pay;
+  return `<div class="pay"><h4>付款方式：銀行轉帳</h4>
+   <dl><dt>銀行</dt><dd>${esc(P.bank)}</dd><dt>帳號</dt><dd><b class="acct">${esc(P.account)}</b> <button type="button" class="mini" data-copy="${esc(P.account)}">複製</button></dd><dt>戶名</dt><dd>${esc(P.holder)}</dd><dt>金額</dt><dd><b>${money(o.total)}</b></dd></dl>
+   ${o.method === 'pickup' ? '<p class="small">到店自取的客人，也可以取貨時現場付款。</p>' : ''}
+   ${o.paid_last5 ? `<p class="paid">已回報轉帳，帳號後五碼 ${esc(o.paid_last5)}，店家核對後會更新狀態。</p>` : `<p class="small">${esc(P.note || '')}</p>
+   <form class="payf" data-code="${esc(o.code)}"><input name="tail" inputmode="numeric" maxlength="3" placeholder="訂購手機末 3 碼" aria-label="訂購手機末 3 碼" required><input name="last5" inputmode="numeric" maxlength="5" placeholder="轉帳帳號後 5 碼" aria-label="轉帳帳號後 5 碼" required><button class="btn navy" type="submit">回報已轉帳</button></form><p class="err payerr"></p>`}</div>`;
+}
+async function loadStand() {
+  if (sb) { const { data, error } = await sb.rpc('get_standing'); stand = error || !data ? { open: false, items: [] } : data; }
+  else stand = { open: true, items: [['花枝丸','500g・約 14–15 粒',300,'ball'],['花枝排','10 片',300,'cuttle'],['花枝春捲','6 條／盒',170,'cuttle'],['花枝漿','每條',110,'cuttle'],['澎湖手工魚粿','約 6–7 條／包',100,'ball'],['飛魚卵香腸','5 條／盒',220,'roe']].map(([name, spec, price, icon], i) => ({ id: 'sc' + i, name, spec, price, icon, description: '' })) };
+  renderStand();
+}
+
 /* ---------- 菜單 ---------- */
-function card(it, can, onsite) {
-  const q = cart[it.id] || 0, out = it.remaining === 0;
-  return `<article class="card${q ? ' on' : ''}${out ? ' out' : ''}" data-id="${esc(it.id)}">
+function card(it, can, onsite, st) {
+  const q = (st ? scart : cart)[it.id] || 0, out = it.remaining === 0;
+  return `<article class="card${q ? ' on' : ''}${out ? ' out' : ''}" data-id="${esc(it.id)}"${st ? ' data-st="1"' : ''}>
     <div class="crow"><div class="badge">${icon(it.icon, 'ic')}</div><div><h3>${esc(it.name)}</h3>${it.spec ? `<div class="spec">${esc(it.spec)}</div>` : ''}</div></div>
     ${it.description ? `<p class="desc">${esc(it.description)}</p>` : ''}
     <div class="cfoot"><div>${priceHtml(it)}${it.remaining != null ? `<div class="left">${out ? '已售完' : `${onsite ? '現場' : ''}剩 ${it.remaining} 份`}</div>` : (onsite ? '<div class="left">現場有</div>' : '')}</div>
@@ -522,10 +639,9 @@ function renderMenu() {
   $('#wkline').textContent = w ? `${fmtD(w.pickup_date)} 取貨場${can ? '' : '・已截單'}` : '';
   $('#notice').textContent = [shop.settings.notice, w && w.note].filter(Boolean).join('　');
   $('#gCatch').innerHTML = w ? (catchI.length ? catchI.map(i => card(i, can)).join('') : '<p class="empty">漁獲整理中，請稍後再來看看。</p>') : `<p class="empty">${os ? '下週菜單整理中，公布後就可以在這裡預訂。' : '目前沒有開放中的場次，下週菜單公布後會出現在這裡。'}也可以加入 LINE 群組第一時間收到通知。</p>`;
-  const st = w ? standI : (shop.standing || []).map((s, i) => ({ ...s, id: 'st' + i, remaining: null }));
-  $('#gStand').innerHTML = st.length ? st.map(i => card(i, can && !!w)).join('') : '<p class="empty">常備菜單整理中。</p>';
-  // 清掉已下架的品項
-  for (const id in cart) { const it = itemOf(id); if (!it || it.remaining === 0) delete cart[id]; else if (it.remaining != null && cart[id] > it.remaining) cart[id] = it.remaining; }
+  renderStand();
+  // 清掉已下架的品項（常備菜改走獨立購物車，不放在每週訂單裡）
+  for (const id in cart) { const it = itemOf(id); if (!it || it.remaining === 0 || it.category === 'standing') delete cart[id]; else if (it.remaining != null && cart[id] > it.remaining) cart[id] = it.remaining; }
   renderCart();
 }
 
@@ -574,8 +690,23 @@ async function load(quiet) {
 /* ---------- 事件 ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-q]');
-  if (b) { setQty(b.closest('.card').dataset.id, +b.dataset.q); return; }
+  if (b) { const c = b.closest('.card'); if (c.dataset.st) setSQty(c.dataset.id, +b.dataset.q); else setQty(c.dataset.id, +b.dataset.q); return; }
+  const cp = e.target.closest('[data-copy]'); if (cp) { try { navigator.clipboard.writeText(cp.dataset.copy); cp.textContent = '已複製'; } catch (x) {} return; }
   if (e.target.id === 'again') { const sec = $('#checkout'); delete sec.dataset.done; $('#chkBox').innerHTML = ''; sec.hidden = true; }
+});
+document.addEventListener('change', e => { if (e.target.name === 'sM') $('#sAddrW').hidden = e.target.value !== 'delivery'; });
+document.addEventListener('submit', async e => {
+  if (e.target.id === 'sForm') return sSubmit(e);
+  const f = e.target.closest('.payf'); if (!f) return; e.preventDefault();
+  const er = f.parentElement.querySelector('.payerr'), tail = f.tail.value.trim(), last5 = f.last5.value.trim();
+  if (!/^\d{3}$/.test(tail)) return er.textContent = '請輸入訂購手機的末 3 碼';
+  if (!/^\d{5}$/.test(last5)) return er.textContent = '請輸入轉帳帳號的後 5 碼（5 個數字）';
+  let o = null, msg = '';
+  if (sb) { const { data, error } = await sb.rpc('ny_report_payment', { p_code: f.dataset.code, p_phone_tail: tail, p_last5: last5 }); if (error) msg = error.message; else o = data; }
+  else o = { code: f.dataset.code, status: 'new', method: 'pickup', total: 0, lines: [], paid_last5: last5, pay: { bank: '範例銀行', account: '000123456789', holder: '豪哥鮮遞' } };
+  if (!o) return er.textContent = /NOT_FOUND/.test(msg) ? '手機末 3 碼對不上這筆訂單' : /CLOSED/.test(msg) ? '這筆訂單已經結束，請在 LINE 群組聯絡我們' : '回報失敗，請稍後再試';
+  track('click', '回報已轉帳');
+  f.closest('.pay').outerHTML = payBox(o);
 });
 $('#lookForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -583,13 +714,16 @@ $('#lookForm').addEventListener('submit', async e => {
   if (code.length < 6) { out.innerHTML = '<p class="err">請輸入完整的訂單編號</p>'; return; }
   out.innerHTML = '<p class="spec">查詢中…</p>';
   let o = null;
-  if (sb) { const { data } = await sb.rpc('get_order', { p_code: code }); o = data; }
+  let ny = null;
+  if (sb) { const { data } = await sb.rpc('get_order', { p_code: code }); o = data; if (!o) { const r2 = await sb.rpc('get_ny_order', { p_code: code }); ny = r2.data; } }
+  if (ny) { out.innerHTML = `<div class="panel receipt">${nyReceipt(ny, false)}</div>`; return; }
   out.innerHTML = o ? `<div class="panel receipt">${receipt(o, false)}</div>` : '<p class="err">查不到這個訂單編號，請確認後再試，或在 LINE 群組詢問我們。</p>';
 });
 let tt; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2600); }
 const last = ls.get('hg-last'); if (last) $('#lookCode').value = last;
 setInterval(tick, 30000);
 load();
+loadStand();
 }
 </script>
 </body></html>

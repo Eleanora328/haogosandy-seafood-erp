@@ -225,8 +225,8 @@ const sb = live ? window.supabase.createClient(C.supabaseUrl, C.supabaseKey) : n
 
 /* =================== 狀態 =================== */
 const S = { weeks: [], wid: null, items: [], orders: [], customers: [], cstats: {}, wstats: [], gstats: [], istats: [], groups: [], catalog: [], settings: {} };
-const TABS = [['dash','總覽'],['insights','每週洞察'],['items','品項庫存'],['orders','訂單'],['settle','週二結算'],['cust','客戶'],['catalog','菜單庫'],['newyear','年貨預購'],['ig','IG 貼文'],['social','社群入口'],['settings','設定']];
-let tab = (() => { try { const t = location.hash === '#newyear' ? 'newyear' : localStorage.getItem('hg-tab'); return TABS.some(x => x[0] === t) ? t : 'dash'; } catch (e) { return 'dash'; } })();
+const TABS = [['dash','總覽'],['insights','每週洞察'],['items','品項庫存'],['orders','訂單'],['settle','週二結算'],['cust','客戶'],['catalog','菜單庫'],['newyear','年貨預購'],['standing','常備菜訂單'],['ig','IG 貼文'],['social','社群入口'],['settings','設定']];
+let tab = (() => { try { const t = ['#newyear', '#standing'].includes(location.hash) ? location.hash.slice(1) : localStorage.getItem('hg-tab'); return TABS.some(x => x[0] === t) ? t : 'dash'; } catch (e) { return 'dash'; } })();
 const lastGrp = () => { try { return localStorage.getItem('hg-last-grp') || ''; } catch (e) { return ''; } };
 const blankForm = () => ({ name: '', tail: '', source: 'line', group_id: lastGrp(), qty: {}, note: '' });
 let form = blankForm(), editing = null, armed = null, ogf = 'all';
@@ -409,9 +409,9 @@ function renderHeader() {
 function render() {
   renderHeader();
   const v = $('#view');
-  const needWeek = !['cust','catalog','settings','newyear','social'].includes(tab);
+  const needWeek = !['cust','catalog','settings','newyear','standing','social'].includes(tab);
   if (needWeek && !week()) { v.innerHTML = `<div class="card empty"><h2>還沒有任何場次</h2><p>按右上角「＋ 新增場次」，建立這週四的場次。常備菜單會自動帶入。</p></div>`; return; }
-  const R = { insights: vInsights, dash: vDash, items: vItems, orders: vOrders, settle: vSettle, cust: vCust, catalog: vCatalog, ig: vIG, newyear: vNewyear, social: vSocial, settings: vSettings };
+  const R = { insights: vInsights, dash: vDash, items: vItems, orders: vOrders, settle: vSettle, cust: vCust, catalog: vCatalog, ig: vIG, newyear: vNewyear, standing: vStanding, social: vSocial, settings: vSettings };
   v.innerHTML = (R[tab] || vDash)();
   if (tab === 'orders') { renderForm(); renderOList(); }
   if (tab === 'ig') drawIG();
@@ -874,19 +874,22 @@ async function loadNY() {
   } else if (!NY) {
     const P = [['五味海香菇','300克',200,'cold'],['花雕醉蝦','450克',350,'cold'],['石巨螺肉蒜','1500克',360,'soup'],['筍香封元蹄','1400克',600,'main'],['櫻花蝦米糕','1550克',480,'main']].map(([name,weight,price,category],i) => ({ id: 'p' + i, slug: '', name, weight, price, category, active: true, sort: i, tags: [] }));
     const mk = (name, phone, method, items, status, extra) => { const lines = items.map(([i,q]) => ({ id: uuid(), name: P[i].name, weight: P[i].weight, price: P[i].price, qty: q })); return { id: uuid(), code: Math.random().toString(36).slice(2,10).toUpperCase(), name, phone, line_name: '', group_id: S.groups[0] ? S.groups[0].id : null, method, address: method === 'delivery' ? '新竹縣竹北市範例路 1 號' : '', want_date: '2027-01-15', note: '', status, total: lines.reduce((s,l) => s + l.price * l.qty, 0), created_at: new Date(Date.now() - Math.random() * 5 * 864e5).toISOString(), lines, ...extra }; };
-    NY = { settings: { title: '新春年菜預購', order_deadline: '2027-01-05', ship_from: '2027-01-12', notice: '預購日期與出貨日如有調整，會在 LINE 群組另行通知。', notify_email: 'owner@example.com', digest_token: 'demo-token-預覽模式', last_digest_at: null, is_open: true, pay_enabled: false, pay_bank: '', pay_account: '', pay_holder: '', pay_note: '請在 3 天內轉帳，轉帳後回到這頁填寫帳號後五碼。' },
-      products: P, orders: [mk('王小美','0912345678','pickup',[[0,2],[3,1]],'new'), mk('陳太太','0922333444','delivery',[[1,1],[4,1]],'confirmed', { note: '要送禮，請分開包裝' }), mk('Amy Lin','0933555666','pickup',[[2,2]],'paid')] ,
+    NY = { settings: { title: '新春年菜預購', order_deadline: '2027-01-05', ship_from: '2027-01-12', notice: '預購日期與出貨日如有調整，會在 LINE 群組另行通知。', notify_email: 'owner@example.com', digest_token: 'demo-token-預覽模式', last_digest_at: null, is_open: true, standing_open: true, pay_enabled: false, pay_bank: '', pay_account: '', pay_holder: '', pay_note: '請在 3 天內轉帳，轉帳後回到這頁填寫帳號後五碼。' },
+      products: P, orders: [mk('王小美','0912345678','pickup',[[0,2],[3,1]],'new'), mk('陳太太','0922333444','delivery',[[1,1],[4,1]],'confirmed', { note: '要送禮，請分開包裝' }), mk('Amy Lin','0933555666','pickup',[[2,2]],'paid'),
+        (() => { const o = mk('陳太太','0922333444','pickup',[[0,1]],'new'); o.lines.push({ id: uuid(), catalog_id: 'c1', name: '花枝丸', weight: '500g・約 14–15 粒', price: 300, qty: 2 }, { id: uuid(), catalog_id: 'c2', name: '飛魚卵香腸', weight: '5 條／盒', price: 220, qty: 1 }); o.total += 820; return o; })(),
+        { id: uuid(), kind: 'standing', code: 'HM7Q2KXA', name: '林先生', phone: '0911222333', line_name: '阿林', group_id: null, method: 'delivery', address: '新竹市東區範例街 8 號', want_date: null, note: '下週四前收到最好', status: 'new', paid_last5: '54321', total: 770, created_at: new Date(Date.now() - 36e5).toISOString(), lines: [{ id: uuid(), catalog_id: 'c1', name: '花枝丸', weight: '500g・約 14–15 粒', price: 300, qty: 2 }, { id: uuid(), catalog_id: 'c3', name: '花枝春捲', weight: '6 條／盒', price: 170, qty: 1 }] },
+        { id: uuid(), kind: 'standing', code: 'HM3PZ8WD', name: '張小姐', phone: '0955666777', line_name: '', group_id: null, method: 'pickup', address: '', want_date: null, note: '', status: 'confirmed', paid_last5: '', total: 410, created_at: new Date(Date.now() - 864e5).toISOString(), lines: [{ id: uuid(), catalog_id: 'c4', name: '澎湖手工魚粿', weight: '約 6–7 條／包', price: 100, qty: 2 }, { id: uuid(), catalog_id: 'c5', name: '花枝漿', weight: '每條', price: 110, qty: 1 }, { id: uuid(), catalog_id: 'c6', name: '手工黑輪', weight: '1 包', price: 100, qty: 1 }] }] ,
       funnel: { traffic: { visits: 640, visitors: 470, admin_logins: 12, by_page: [{ page: 'newyear', views: 420, visitors: 330 }, { page: 'home', views: 220, visitors: 170 }], daily: ['12-13','12-14','12-15','12-16','12-17','12-18','12-19'].map((day, i) => ({ day, home: [20,26,31,28,35,40,40][i], newyear: [30,44,52,61,70,80,83][i] })), clicks: [{ page: 'newyear', item: '挑選年菜', n: 210, people: 180 }, { page: 'newyear', item: '看料理提案 →', n: 96, people: 70 }, { page: 'home', item: '新春年菜預購開跑', n: 88, people: 80 }, { page: 'newyear', item: '確認訂單', n: 51, people: 44 }, { page: 'home', item: '看本週漁獲', n: 40, people: 36 }] }, steps: [['page_view',420],['view_item',180],['add_to_cart',96],['begin_checkout',41],['purchase',28]].map(([event,sessions]) => ({ event, sessions })), fulfilled: 0, orders: 28, avg_order: 1240, addon_rate: 39, sources: [{ source: 'line-demo1', sessions: 160, orders: 14, revenue: 17800 }, { source: 'store', sessions: 90, orders: 8, revenue: 9600 }, { source: 'ig', sessions: 110, orders: 3, revenue: 3300 }, { source: '（直接進站）', sessions: 60, orders: 3, revenue: 4100 }], categories: [{ category: 'gift', n: 64 }, { category: 'soup', n: 51 }, { category: 'main', n: 40 }, { category: 'cold', n: 33 }], items: [{ item: '筍香封元蹄', views: 52, carts: 30, ordered: 18 }, { item: '花雕醉蝦', views: 47, carts: 22, ordered: 15 }, { item: '花枝丸', views: 38, carts: 15, ordered: 12 }, { item: '石巨螺肉蒜', views: 30, carts: 12, ordered: 9 }] } };
   }
 }
 function vNewyear() {
   if (!NY) { loadNY().then(render).catch(e => { $('#view').innerHTML = `<div class="card"><h2>年貨資料讀取失敗</h2><p class="mute">${esc(errMsg(e))}</p><p class="mute">請確認 newyear.sql 已經在 Supabase 執行過。</p></div>`; }); return '<p class="empty">讀取年貨訂單中…</p>'; }
-  const st = NY.settings, A = NY.orders.filter(o => o.status !== 'cancelled');
+  const st = NY.settings, NYO = NY.orders.filter(o => o.kind !== 'standing'), A = NYO.filter(o => o.status !== 'cancelled');
   const sum = A.reduce((s,o) => s + o.total, 0), cnt = k => A.filter(o => o.status === k).length;
   const agg = {}; A.forEach(o => (o.lines || []).forEach(l => { agg[l.name] = (agg[l.name] || 0) + l.qty; }));
   const ag = Object.entries(agg).sort((a,b) => b[1] - a[1]), mx = Math.max(1, ...ag.map(x => x[1]));
   const s2 = norm(nyQ);
-  const L = NY.orders.filter(o => (nyF === 'all' || o.status === nyF) && (!s2 || norm(o.name + o.phone + o.code + o.line_name).includes(s2)));
+  const L = NYO.filter(o => (nyF === 'all' || o.status === nyF) && (!s2 || norm(o.name + o.phone + o.code + o.line_name).includes(s2)));
   const kpi = (l,v,x) => `<div class="kpi"><span>${l}</span><b>${v}</b>${x ? `<small>${x}</small>` : ''}</div>`;
   const left = Math.ceil((new Date(st.order_deadline + 'T23:59:59+08:00') - new Date()) / 864e5);
   return `<div class="kpis">${kpi('年貨訂單', A.length + ' 筆', `宅配 ${A.filter(o => o.method === 'delivery').length}・自取 ${A.filter(o => o.method === 'pickup').length}`)}${kpi('訂單總額', money(sum))}${kpi('待確認', cnt('new') + ' 筆', '新進來、還沒聯絡的')}${kpi('預購截止', esc(fmtD(st.order_deadline)), left > 0 ? `還有 ${left} 天` : '已截止')}</div>
@@ -915,7 +918,7 @@ function vNewyear() {
 }
 async function nyXlsx() {
   if (!window.ExcelJS) return toast('Excel 元件還沒載入，請重新整理');
-  const A = NY.orders.filter(o => o.status !== 'cancelled').slice().sort((a,b) => a.created_at.localeCompare(b.created_at));
+  const A = NY.orders.filter(o => o.status !== 'cancelled' && o.kind !== 'standing').slice().sort((a,b) => a.created_at.localeCompare(b.created_at));
   const wb = new ExcelJS.Workbook(), red = 'FFC8372D', line = { style: 'thin', color: { argb: 'FF8A94A6' } }, box = { top: line, left: line, bottom: line, right: line };
   const ws = wb.addWorksheet('年貨訂單', { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:1' } });
   ws.columns = [['編號',11],['下單日',11],['姓名',12],['手機',13],['群組',14],['取貨方式',9],['地址',30],['希望日期',11],['品項',40],['金額',10],['轉帳後五碼',11],['備註',24],['狀態',9]].map(([header,width]) => ({ header, width }));
@@ -925,6 +928,47 @@ async function nyXlsx() {
   ps.getRow(1).eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: red } }; });
   const agg = {}; A.forEach(o => (o.lines || []).forEach(l => { agg[l.name] = (agg[l.name] || 0) + l.qty; })); Object.entries(agg).sort((a,b) => b[1] - a[1]).forEach(r => ps.addRow(r));
   const buf = await wb.xlsx.writeBuffer(); download(`豪哥鮮遞年貨訂單_${iso(new Date())}.xlsx`, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); toast('已下載年貨訂單');
+}
+
+/* ----- 常備菜訂單（主頁下單＋年菜頁加購，一起看） ----- */
+let stF = 'all', stK = 'all', stQ = '';
+const stLines = o => (o.lines || []).filter(l => l.catalog_id);
+const stFrom = o => o.kind === 'standing' ? ['主頁下單', '#2f6fae'] : ['年菜頁加購', '#c8372d'];
+function vStanding() {
+  if (!NY) { loadNY().then(render).catch(e => { $('#view').innerHTML = `<div class="card"><h2>常備菜訂單讀取失敗</h2><p class="mute">${esc(errMsg(e))}</p><p class="mute">請確認 update_1219.sql 已經在 Supabase 執行過。</p></div>`; }); return '<p class="empty">讀取常備菜訂單中…</p>'; }
+  const st = NY.settings, ALL = NY.orders.filter(o => stLines(o).length), A = ALL.filter(o => o.status !== 'cancelled');
+  const amt = o => stLines(o).reduce((s, l) => s + l.price * l.qty, 0);
+  const agg = {}; A.forEach(o => stLines(o).forEach(l => { agg[l.name] = (agg[l.name] || 0) + l.qty; }));
+  const ag = Object.entries(agg).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...ag.map(x => x[1]));
+  const home = A.filter(o => o.kind === 'standing'), s2 = norm(stQ);
+  const L = ALL.filter(o => (stF === 'all' || o.status === stF) && (stK === 'all' || (stK === 'home') === (o.kind === 'standing')) && (!s2 || norm(o.name + o.phone + o.code + o.line_name).includes(s2)));
+  const kpi = (l, v, x) => `<div class="kpi"><span>${l}</span><b>${v}</b>${x ? `<small>${x}</small>` : ''}</div>`;
+  return `<div class="kpis">${kpi('常備菜訂單', A.length + ' 筆', `主頁 ${home.length}・年菜頁加購 ${A.length - home.length}`)}${kpi('常備菜金額', money(A.reduce((s, o) => s + amt(o), 0)), '只算常備菜，不含年菜')}${kpi('總份數', ag.reduce((s, x) => s + x[1], 0) + ' 份')}${kpi('主頁待確認', home.filter(o => o.status === 'new').length + ' 筆', home.filter(o => o.paid_last5 && !['paid','shipped'].includes(o.status)).length + ' 筆已回報轉帳待核對')}</div>
+  <div class="cols"><section class="card"><div class="lh"><h2>常備菜備料總表</h2><button class="ghost sm" data-act="stxlsx">下載 Excel</button></div>
+   <div class="bars">${ag.map(([n, q]) => `<div class="br"><span class="bn">${esc(n)}</span><span class="bt"><i style="width:${q / mx * 100}%;background:#2f6fae"></i></span><b class="num">${q}</b><span class="num mute">份</span></div>`).join('') || '<p class="mute">還沒有常備菜訂單</p>'}</div>
+   <p class="explain">主頁下單和年菜頁加購的常備菜加在一起，已取消的不計。</p></section>
+  <section class="card"><div class="lh"><h2>主頁下單設定</h2></div>
+   <label class="ck"><input type="checkbox" id="stOpen" ${st.standing_open !== false ? 'checked' : ''}>主頁開放常備菜線上下單（不用等每週場次）</label>
+   <p class="mute" style="font-size:14px">價格和品項在「菜單庫」改（分類選常備）。銀行轉帳資訊跟年貨共用，在「年貨預購 → 預購設定」填。</p>
+   <div class="row"><button class="pri" data-act="stsave">儲存</button><a class="ghost" href="index.html#standing" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)">開啟主頁常備菜單</a></div>
+   <p class="explain">年菜頁加購的訂單同時也會出現在「年貨預購」分頁；在這裡改狀態，兩邊會一起改。</p></section></div>
+  <section class="card"><div class="lh"><h2>常備菜訂單 <span class="mute">${L.length} 筆</span></h2><div class="row" style="margin:0"><input id="stq" type="search" placeholder="搜尋姓名、電話、編號" value="${esc(stQ)}" style="width:190px" aria-label="搜尋常備菜訂單"><div class="seg">${[['all','全部'],['home','主頁'],['ny','年菜頁']].map(([k, l]) => `<button data-act="stk" data-k="${k}" class="${stK === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="seg">${[['all','全部'],...Object.entries(NYST)].map(([k, l]) => `<button data-act="stf" data-k="${k}" class="${stF === k ? 'on' : ''}">${l}</button>`).join('')}</div><button class="ghost sm" data-act="nyreload">↻</button></div></div>
+   ${L.map(o => { const [fl, fc] = stFrom(o), other = (o.lines || []).length - stLines(o).length; return `<article class="oc g" style="--gc:${o.status === 'new' ? fc : 'var(--line)'}"><div class="och"><span class="tags"><b>${esc(o.name)}</b><span class="mute">${esc(o.phone)}</span><i class="pill" style="background:${fc}1a;color:${fc}">${fl}</i><i class="pill ${o.method === 'delivery' ? 'web' : 'line'}">${o.method === 'delivery' ? '宅配' : '到店自取'}</i><span class="mute">${esc(o.code)}・${esc(new Date(o.created_at).toLocaleDateString('zh-TW'))}</span></span><span class="amt">${money(amt(o))}</span></div>
+    <p class="oli">${stLines(o).map(l => `${esc(l.name)} ×${l.qty}`).join('、')}${other ? ` <span class="mute">（另有年菜 ${other} 項，整筆 ${money(o.total)}）</span>` : ''}</p>
+    ${o.address ? `<p class="mute" style="margin:4px 0 0">地址：${esc(o.address)}</p>` : ''}${o.line_name ? `<p class="mute" style="margin:2px 0 0">LINE：${esc(o.line_name)}</p>` : ''}${o.note ? `<p class="note">${esc(o.note)}</p>` : ''}${o.paid_last5 ? `<p style="margin:6px 0 0"><i class="pill web" style="background:#e7f4ec;color:#2f7d4a">客人回報已轉帳・後五碼 ${esc(o.paid_last5)}</i>${o.status === 'paid' || o.status === 'shipped' ? '' : ' <span class="mute">核對存摺後改成「已付款」</span>'}</p>` : ''}
+    <div class="ocf"><span></span><select data-nyst="${esc(o.id)}" style="width:auto;min-height:38px" aria-label="訂單狀態">${Object.entries(NYST).map(([k, l]) => `<option value="${k}"${o.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></article>`; }).join('') || '<p class="empty">沒有符合的訂單</p>'}</section>`;
+}
+async function stXlsx() {
+  if (!window.ExcelJS) return toast('Excel 元件還沒載入，請重新整理');
+  const A = NY.orders.filter(o => o.status !== 'cancelled' && stLines(o).length).slice().sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const wb = new ExcelJS.Workbook(), blue = 'FF2F6FAE', line = { style: 'thin', color: { argb: 'FF8A94A6' } }, box = { top: line, left: line, bottom: line, right: line };
+  const hd = ws => ws.getRow(1).eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: blue } }; c.alignment = { vertical: 'middle', horizontal: 'center' }; c.border = box; });
+  const ws = wb.addWorksheet('常備菜訂單', { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:1' } });
+  ws.columns = [['編號',11],['下單日',11],['來源',11],['姓名',12],['手機',13],['取貨方式',9],['地址',30],['常備菜品項',40],['常備菜金額',11],['轉帳後五碼',11],['備註',24],['狀態',9]].map(([header, width]) => ({ header, width })); hd(ws);
+  A.forEach(o => { const r = ws.addRow([o.code, new Date(o.created_at).toLocaleDateString('zh-TW'), stFrom(o)[0], o.name, o.phone, o.method === 'delivery' ? '宅配' : '自取', o.address, stLines(o).map(l => `${l.name}×${l.qty}`).join('、'), stLines(o).reduce((s, l) => s + l.price * l.qty, 0), o.paid_last5 || '', o.note, NYST[o.status]]); r.eachCell({ includeEmpty: true }, c => { c.border = box; c.alignment = { vertical: 'top', wrapText: true }; }); r.getCell(9).numFmt = '"$"#,##0'; });
+  const ps = wb.addWorksheet('備料總表'); ps.columns = [{ header: '品項', width: 20 }, { header: '份數', width: 10 }]; hd(ps);
+  const agg = {}; A.forEach(o => stLines(o).forEach(l => { agg[l.name] = (agg[l.name] || 0) + l.qty; })); Object.entries(agg).sort((a, b) => b[1] - a[1]).forEach(r => ps.addRow(r));
+  const buf = await wb.xlsx.writeBuffer(); download(`豪哥鮮遞常備菜訂單_${iso(new Date())}.xlsx`, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); toast('已下載常備菜訂單');
 }
 
 /* ----- 設定 ----- */
@@ -983,6 +1027,10 @@ document.addEventListener('click', async e => {
     case 'nycp': copy(b.dataset.u, '已複製連結'); break;
     case 'nyqr': { if (!window.qrcode) return toast('QR 元件還沒載入，請重新整理'); const q = qrcode(0, 'M'); q.addData(b.dataset.u); q.make(); const src = q.createDataURL(8, 16); modal(`<h2>${esc(b.dataset.l)}</h2><p class="mute" style="word-break:break-all">${esc(b.dataset.u)}</p><img src="${src}" alt="QR" style="width:260px;height:260px;display:block;margin:12px auto;image-rendering:pixelated"><div class="row"><a class="pri" href="${src}" download="豪哥年菜_${esc(b.dataset.l.replace(/[\\/:*?"<>|・（）]/g, ''))}.gif" style="text-decoration:none;display:inline-flex;align-items:center">下載 QR 圖</a><button class="ghost" data-act="mclose">關閉</button></div>`); break; }
     case 'nyxlsx': nyXlsx(); break;
+    case 'stxlsx': stXlsx(); break;
+    case 'stk': stK = b.dataset.k; render(); break;
+    case 'stf': stF = b.dataset.k; render(); break;
+    case 'stsave': { const v = $('#stOpen').checked; const ok = await act(() => sb ? api.upd('ny_settings', 1, { standing_open: v }) : (NY.settings.standing_open = v), v ? '主頁常備菜已開放下單' : '主頁常備菜已暫停下單', false); if (ok) { if (sb) NY = null; render(); } break; }
     case 'nytoken': copy(NY.settings.digest_token, '已複製金鑰'); break;
     case 'nysave': { const p = { order_deadline: $('#nyDead').value, ship_from: $('#nyShip').value, notice: $('#nyNotice').value.trim(), notify_email: $('#nyMail').value.trim(), is_open: $('#nyOpen').checked, pay_enabled: $('#nyPay').checked, pay_bank: $('#nyBank').value.trim(), pay_account: $('#nyAcct').value.replace(/[^0-9-]/g, ''), pay_holder: $('#nyHolder').value.trim(), pay_note: $('#nyPayNote').value.trim() }; if (p.pay_enabled && (!p.pay_bank || !p.pay_account || !p.pay_holder)) return toast('要開啟轉帳收款，請填好銀行、帳號、戶名'); if (!p.order_deadline || !p.ship_from) return toast('請填寫日期'); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.notify_email)) return toast('Email 格式不正確'); const ok = await act(() => sb ? api.upd('ny_settings', 1, p) : Object.assign(NY.settings, p), '年貨設定已儲存', false); if (ok) { if (sb) NY = null; render(); } break; }
     case 'cadd': custModal(null); break;
@@ -1008,6 +1056,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'fnote') form.note = t.value;
   else if (t.id === 'oq') { oq = t.value; renderOList(); }
   else if (t.id === 'nyq') { nyQ = t.value; const pos = t.selectionStart; render(); const n = $('#nyq'); n.focus(); n.setSelectionRange(pos, pos); }
+  else if (t.id === 'stq') { stQ = t.value; const pos = t.selectionStart; render(); const n = $('#stq'); n.focus(); n.setSelectionRange(pos, pos); }
   else if (t.id === 'cq') { cq = t.value; const pos = t.selectionStart; render(); const n = $('#cq'); n.focus(); n.setSelectionRange(pos, pos); }
   else if (t.id === 'igT') { igTitle = t.value; drawIG(); }
 });
