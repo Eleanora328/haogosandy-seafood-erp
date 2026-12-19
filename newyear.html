@@ -98,6 +98,38 @@ a{color:inherit}
 .ph.ic{display:grid;place-items:center;background:radial-gradient(120% 90% at 30% 20%,#1d3a66,#0b1b33)}
 .ph.ic .ic{width:42%;height:auto;color:#f5f2ec;opacity:.92;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
 .card:hover .ph.ic .ic{transform:scale(1.06) rotate(-3deg)}
+.hgrp{display:flex;align-items:baseline;gap:12px;margin:34px 0 16px}
+.hgrp h3{margin:0;font-family:'LXGW WenKai TC',serif;font-size:24px;letter-spacing:.08em;color:var(--navy,#13294b)}
+.hgrp span{font-size:12px;letter-spacing:.3em;color:var(--mute,#6a6f7d)}
+.rec{position:absolute;right:12px;top:12px;background:#b8862b;color:#fff;font-size:13px;padding:3px 10px;border-radius:99px}
+.recipe{margin-top:10px;background:none;border:0;padding:0;color:var(--red,#c8372d);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.recipe:hover{text-decoration:underline}
+.vars{display:grid;gap:8px;margin-top:6px}
+.vars .vr{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.step.sm button{width:30px;height:30px}
+.md{position:fixed;inset:0;z-index:80;background:rgb(11 27 51/.55);backdrop-filter:blur(3px);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:4vh 16px;opacity:0;pointer-events:none;transition:opacity .25s}
+.md.open{opacity:1;pointer-events:auto}
+.mdp{background:var(--card,#fffdf8);border-radius:22px;max-width:760px;width:100%;overflow:hidden;transform:translateY(16px);transition:transform .3s;box-shadow:0 30px 80px -30px rgb(0 0 0/.5)}
+.md.open .mdp{transform:none}
+.mdh{position:relative;aspect-ratio:16/8;background:#0b1b33}
+.mdh img{width:100%;height:100%;object-fit:cover;display:block}
+.mdh .x{position:absolute;right:14px;top:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgb(255 253 248/.92);font-size:20px;cursor:pointer}
+.mdb{padding:22px 26px 30px}
+.mdb h2{margin:0;font-family:'LXGW WenKai TC',serif;font-size:30px}
+.mdb .meta{color:var(--mute,#6a6f7d);margin:6px 0 14px}
+.gt{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 6px}
+.gt th,.gt td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+.gt th{color:var(--mute,#6a6f7d);font-weight:500}
+.dish{border-top:1px solid var(--line);padding-top:22px;margin-top:22px}
+.dish img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;display:block;margin-bottom:12px}
+.dish h3{margin:4px 0 2px;font-size:20px}
+.dish .dt{font-size:12px;color:var(--mute,#6a6f7d);letter-spacing:.08em}
+.dish .dt b{background:var(--soft,#f3ece0);color:var(--navy,#13294b);padding:2px 8px;border-radius:99px;font-weight:500;margin-right:6px}
+.dish .two{display:grid;grid-template-columns:1fr 1.4fr;gap:18px;margin-top:10px;font-size:14px}
+.dish ul,.dish ol{margin:4px 0 0;padding-left:20px}
+.dish h4{margin:8px 0 0;font-size:14px;color:var(--navy,#13294b)}
+.ideas h4{margin:14px 0 2px}.ideas p{margin:2px 0;font-size:14px;color:var(--mute,#6a6f7d)}
+@media(max-width:620px){.dish .two{grid-template-columns:1fr}.mdb{padding:18px 18px 26px}}
 .ph .wt{position:absolute;left:12px;bottom:12px;background:rgb(11 27 51/.78);color:#fff;font-size:13px;padding:3px 10px;border-radius:99px;backdrop-filter:blur(4px)}
 .ph .gift{position:absolute;right:12px;top:12px;background:var(--red);color:#fff;font-size:13px;padding:3px 10px;border-radius:99px}
 .cb{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
@@ -182,9 +214,9 @@ footer a{color:var(--pearl)}
       <div class="notice" id="notice" hidden></div>
       <div class="uses" id="uses"></div>
       <div class="grid" id="grid"><p class="empty">讀取中…</p></div>
-      <div id="stBox" hidden>
-        <div class="stHead"><span class="eyebrow">每週都有・一起加購</span><h2>常備菜單</h2><p class="lead">澎湖手作加工品，跟年菜一起出貨，不用另外跑一趟。</p></div>
-        <div class="grid" id="grid2"></div>
+      <div id="stBox">
+        <div class="stHead"><span class="eyebrow">澎湖家常菜單・一起加購</span><h2>年菜之外，冰箱也補一下</h2><p class="lead">澎湖直送、手工製作的花枝、魚漿、香腸，跟年菜一起出貨。點「看料理提案」有做法和吃法。</p></div>
+        <div id="grid2"></div>
       </div>
     </div>
   </section>
@@ -211,8 +243,10 @@ footer a{color:var(--pearl)}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<div class="md" id="md" role="dialog" aria-modal="true" aria-label="料理提案"><div class="mdp" id="mdp"></div></div>
 <script src="config.js"></script>
 <script src="icons.js"></script>
+<script src="ny/home/data.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -231,7 +265,7 @@ function demo() {
   const P = [['wuwei-mushroom','五味海香菇','300克',200,'cold','酸甜微辣的五味醬，冰涼直接上桌就是開胃前菜。',['開胃','下酒']],['thai-mushroom','泰式海香菇','300克',200,'cold','酸辣泰式風味，配酒、配飯都適合。',['開胃','下酒']],['basil-mushroom','塔香海香菇','300克',200,'cold','九層塔香氣十足，熱炒風味的下酒菜。',['下酒']],['wuwei-scallop','五味帆立貝','300克',300,'cold','帆立貝拌五味醬，宴客冷盤的體面選擇。',['宴客','送禮']],['wuwei-whelk','五味鳳螺','300克',300,'cold','鳳螺口感Q彈，五味醬酸甜帶辣。',['下酒']],['spicy-abalone','辣味鮑魚燒','300克',350,'cold','整顆鮑魚辣燒入味，年菜桌上的亮點。',['宴客','送禮']],['drunken-shrimp','花雕醉蝦','450克',350,'cold','花雕酒香搭紅棗、枸杞，冰鎮後風味最好。',['宴客','送禮']],['octopus-garlic-soup','石巨螺肉蒜','1500克',360,'soup','澎湖風味螺肉蒜，加熱就是年夜飯的一鍋好湯。',['圍爐']],['tripe-soup','豬肚四寶湯','1500克',360,'soup','大份量湯品，加熱就能全家分享。',['圍爐']],['herbal-heart-soup','藥膳豬心湯','1500克',360,'soup','藥膳湯品，冬天圍爐剛剛好。',['圍爐']],['shrimp-thick-soup','蝦仁海鮮羹','1050克',300,'soup','料多實在的海鮮羹，加熱即可上桌。',['圍爐']],['pork-knuckle','筍香封元蹄','1400克',600,'main','封肉元蹄佐筍絲，年夜飯的經典大菜。',['年菜','送禮']],['octopus-braised-pork','石巨蒜滷肉','600克',450,'main','澎湖石巨與五花肉一起滷，鹹香下飯。',['年菜']],['sakura-rice','櫻花蝦米糕','1550克',480,'main','櫻花蝦米糕，退冰後完全加熱即可享用。',['年菜','送禮']]];
   return { title: '新春年菜預購', order_deadline: '2027-01-05', ship_from: '2027-01-12', notice: '預購日期與出貨日如有調整，會在 LINE 群組另行通知。', accepting: true,
     products: P.map(([slug,name,weight,price,category,blurb,tags]) => ({ id: slug, slug, name, weight, price, category, blurb, tags })), groups: [{ id: 'g1', name: '竹北＋桃園團' }, { id: 'g2', name: '本舖' }],
-    standing: [['st1','花枝漿','一包',110,'cuttle','現打花枝漿，煮湯煎餅都好用'],['st2','花枝丸','一包',300,'ball','整塊花枝打漿'],['st3','花枝排','一包',300,'cuttle','厚切下鍋煎，外酥內Q'],['st4','狗母魚丸','一包',100,'ball','澎湖古早味魚丸']].map(([id,name,spec,price,icon,description]) => ({ id, name, spec, price, icon, description })) };
+    standing: [['花枝丸',300],['花枝排',300],['花枝春捲',170],['花枝油條',250],['花枝蝦餅',250],['花枝蝦漿',110],['花枝漿',110],['飛魚卵墨魚漿',110],['澎湖手工魚粿',100],['手工黑輪',100],['狗母魚丸',100],['飛魚卵香腸',220],['墨魚香腸',220]].map(([name,price],i) => ({ id: 'st' + i, name, spec: '', price, icon: 'fish', description: '' })) };
 }
 
 /* 梅花瓣 */
@@ -246,6 +280,52 @@ const saveCart = () => ls.set('hg-ny-cart', cart);
 function renderUses() {
   $('#uses').innerHTML = USES.map(([k,t,s]) => `<button class="use${filter === k ? ' on' : ''}" data-f="${k}"><b>${t}</b><span>${s}</span></button>`).join('');
 }
+/* ---------- 澎湖家常菜單（常備加購） ---------- */
+const HOME = window.MENU || [];
+const VAR = { jiang: ['花枝蝦漿', '花枝漿', '飛魚卵墨魚漿'] };
+const CTRY = { it: '義大利', fr: '法國', es: '西班牙', gr: '希臘', us: '美國', se: '瑞典', mx: '墨西哥', jp: '日本' };
+const stByName = n => (D.standing || []).find(x => x.name === n);
+const dishImg = (it, d, k) => `ny/home/dish/${d.img || (it.id + '-' + (k + 1))}.jpg`;
+const HERO = { goumu: 'goumu-west' };
+const heroImg = it => { if (HERO[it.id]) return `ny/home/dish/${HERO[it.id]}.jpg`; const i = (it.dishes || []).findIndex(d => d.img); const k = i < 0 ? 0 : i; return it.dishes && it.dishes[k] ? dishImg(it, it.dishes[k], k) : `ny/home/prod/${it.id}.jpg`; };
+function stepHTML(st, can, sm) {
+  if (!st) return '<span class="small">LINE 群組 +1 預訂</span>';
+  if (!can) return '<span class="small">預購已截止</span>';
+  const q = cart[st.id] || 0;
+  return `<div class="step${sm ? ' sm' : ''}" data-sid="${esc(st.id)}"><button type="button" data-q="-1" aria-label="減少 ${esc(st.name)}">−</button><b>${q}</b><button type="button" data-q="1" aria-label="增加 ${esc(st.name)}">+</button></div>`;
+}
+function renderHome(can) {
+  const box = $('#grid2'); if (!HOME.length) { $('#stBox').hidden = true; return; }
+  box.innerHTML = HOME.map(g => `<div class="hgrp"><h3>${esc(g.group)}</h3><span>${esc(g.en || '')}</span></div><div class="grid">${g.items.map(it => {
+    const names = VAR[it.id] || [it.name], sts = names.map(stByName), main = sts[0];
+    const price = main ? main.price : Number(it.price), on = sts.some(x => x && cart[x.id]);
+    const body = VAR[it.id]
+      ? `<div class="vars">${names.map((n, i) => `<div class="vr"><span>${esc(n)}</span>${stepHTML(sts[i], can, true)}</div>`).join('')}</div>`
+      : '';
+    return `<article class="card${on ? ' on' : ''}" data-id="${esc(main ? main.id : 'h-' + it.id)}">
+    <div class="ph" data-a="${esc(heroImg(it))}" data-alab="看料理"><img class="ill" src="${esc(heroImg(it))}" alt="${esc(it.name)}料理提案" loading="lazy"><img class="real" src="ny/home/prod/${esc(it.id)}.jpg" alt="${esc(it.name)}產品照" loading="lazy"><span class="mode"><span class="a">料理提案</span><span class="b">產品照</span></span><button type="button" class="thumb" data-flip aria-label="切換${esc(it.name)}的料理照和產品照"><img src="ny/home/prod/${esc(it.id)}.jpg" alt="" loading="lazy"><span>看實品</span></button><span class="wt">${esc(it.qty)}</span>${it.rec ? '<span class="rec">闆娘推薦</span>' : ''}</div>
+    <div class="cb"><h3>${esc(it.name)}</h3><p>${esc(it.sub || (it.dishes || []).map(d => d.name).slice(0, 3).join('・'))}</p>
+    <button type="button" class="recipe" data-recipe="${esc(it.id)}">看料理提案 →</button>${body}
+    <div class="cf"><span class="price">${money(price)}${VAR[it.id] ? '<small style="font-size:13px;font-weight:400"> ／條</small>' : ''}</span>${VAR[it.id] ? '' : stepHTML(main, can)}</div></div></article>`; }).join('')}</div>`).join('');
+}
+function openRecipe(id) {
+  let it = null; HOME.forEach(g => g.items.forEach(x => { if (x.id === id) it = x; })); if (!it) return;
+  const li = a => (a || []).map(x => `<li>${esc(x)}</li>`).join('');
+  $('#mdp').innerHTML = `<div class="mdh"><img src="${esc(heroImg(it))}" alt="${esc(it.name)}料理提案"><button class="x" type="button" data-close aria-label="關閉">×</button></div>
+  <div class="mdb"><h2>${esc(it.name)}</h2><p class="meta">${esc(it.qty)}・${money((stByName((VAR[it.id] || [it.name])[0]) || {}).price || Number(it.price))}${it.sub ? '・' + esc(it.sub) : ''}</p>
+  ${it.intro ? `<p>${esc(it.intro)}</p>` : ''}
+  ${it.guide ? `<h4 style="margin:16px 0 0">怎麼煮最好吃</h4><table class="gt"><tr><th>方式</th><th>怎麼做</th><th>口感</th></tr>${it.guide.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</table><p class="small">時間與溫度為一般參考，依火力與鍋具略作調整。</p>` : ''}
+  ${(it.dishes || []).map((d, k) => `<div class="dish"><img src="${esc(dishImg(it, d, k))}" alt="${esc(d.name)}料理示意圖" loading="lazy" onerror="this.remove()">
+    <div class="dt"><b>${esc(d.tag)}</b>${d.country && CTRY[d.country] ? esc(CTRY[d.country]) + '・' : ''}主要烹調 ${esc(d.method || '')}</div><h3>${esc(d.name)}</h3><p style="margin:4px 0 0">${esc(d.desc || '')}</p>
+    <div class="two"><div><h4>材料</h4><ul>${li(d.ing)}</ul></div><div><h4>做法</h4><ol>${li(d.steps)}</ol></div></div></div>`).join('')}
+  ${it.ideas ? `<div class="dish ideas"><h3>更多吃法</h3>${it.ideas.map(x => `<h4>${esc(x.name)}${x.country && CTRY[x.country] ? '（' + esc(CTRY[x.country]) + '）' : ''}</h4><p>${esc(x.how)}</p>`).join('')}</div>` : ''}
+  <p class="small" style="margin-top:22px">料理照片為示意圖。</p></div>`;
+  $('#md').classList.add('open'); document.body.style.overflow = 'hidden'; $('#mdp').scrollTop = 0; $('#md').scrollTop = 0;
+}
+function closeRecipe() { $('#md').classList.remove('open'); document.body.style.overflow = ''; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeRecipe(); });
+document.addEventListener('click', e => { if (e.target.id === 'md' || e.target.closest('[data-close]')) closeRecipe(); });
+
 function renderGrid() {
   const P = (D.products || []).filter(p => filter === 'all' || (filter === 'gift' ? (p.tags || []).includes('送禮') : p.category === filter));
   const can = D.accepting;
@@ -253,18 +333,15 @@ function renderGrid() {
     <div class="ph"><img class="ill" src="ny/ill/${esc(p.slug)}.svg" alt="${esc(p.name)}加熱後示意圖" loading="lazy"><img class="real" src="ny/${esc(p.slug)}.jpg" alt="${esc(p.name)}實品照片" loading="lazy"><span class="mode"><span class="a">加熱後示意</span><span class="b">實品包裝</span></span><button type="button" class="thumb" data-flip aria-label="切換${esc(p.name)}的示意圖和實品照片"><img src="ny/${esc(p.slug)}.jpg" alt="" loading="lazy"><span>看實品</span></button><span class="wt">${esc(p.weight)}</span>${(p.tags || []).includes('送禮') ? '<span class="gift">適合送禮</span>' : ''}</div>
     <div class="cb"><h3>${esc(p.name)}</h3><p>${esc(p.blurb)}</p><div class="tags">${(p.tags || []).filter(t => t !== '送禮').map(t => `<i>${esc(t)}</i>`).join('')}</div>
     <div class="cf"><span class="price">${money(p.price)}</span>${can ? `<div class="step"><button type="button" data-q="-1" aria-label="減少 ${esc(p.name)}">−</button><b>${q}</b><button type="button" data-q="1" aria-label="增加 ${esc(p.name)}">+</button></div>` : '<span class="small">預購已截止</span>'}</div></div></article>`; }).join('') : '<p class="empty">這個分類目前沒有品項</p>';
-  const S = D.standing || [];
-  $('#stBox').hidden = !S.length;
-  $('#grid2').innerHTML = S.map(p => { const q = cart[p.id] || 0; return `<article class="card${q ? ' on' : ''}" data-id="${esc(p.id)}">
-    <div class="ph ic">${window.hgIcon ? window.hgIcon(p.icon) : ''}<span class="wt">${esc(p.spec)}</span></div>
-    <div class="cb"><h3>${esc(p.name)}</h3><p>${esc(p.description)}</p><div class="tags"><i>常備</i><i>加購</i></div>
-    <div class="cf"><span class="price">${money(p.price)}</span>${can ? `<div class="step"><button type="button" data-q="-1" aria-label="減少 ${esc(p.name)}">−</button><b>${q}</b><button type="button" data-q="1" aria-label="增加 ${esc(p.name)}">+</button></div>` : '<span class="small">預購已截止</span>'}</div></div></article>`; }).join('');
+  renderHome(can);
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 }) : null;
   document.querySelectorAll('.card').forEach((c, i) => { c.style.transitionDelay = (i % 3) * 80 + 'ms'; io ? io.observe(c) : c.classList.add('in'); });
 }
 function setQty(id, d) {
   let q = Math.max(0, Math.min(50, (cart[id] || 0) + d)); if (q) cart[id] = q; else delete cart[id]; saveCart();
-  const c = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`); if (c) { c.classList.toggle('on', q > 0); c.querySelector('.step b').textContent = q; }
+  document.querySelectorAll(`.step[data-sid="${CSS.escape(id)}"] b`).forEach(b => { b.textContent = q; });
+  const c = document.querySelector(`#grid .card[data-id="${CSS.escape(id)}"]`); if (c) { c.classList.toggle('on', q > 0); c.querySelector('.step b').textContent = q; }
+  document.querySelectorAll('#grid2 .card').forEach(k => k.classList.toggle('on', [...k.querySelectorAll('.step[data-sid]')].some(x => cart[x.dataset.sid])));
   renderCart();
 }
 function renderCart() {
@@ -274,7 +351,7 @@ function renderCart() {
   const sec = $('#checkout'); if (sec.dataset.done) return;
   if (!n) { sec.hidden = true; return; }
   sec.hidden = false; if (!$('#fName')) renderForm();
-  $('#sumBox').innerHTML = `<ul class="sum">${L.map(l => `<li><span>${esc(l.p.name)}（${esc(unitOf(l.p))}）× ${l.q}</span><span>${money(l.p.price * l.q)}</span></li>`).join('')}</ul><div class="total"><span>合計</span><span>${money(total())}</span></div>`;
+  $('#sumBox').innerHTML = `<ul class="sum">${L.map(l => `<li><span>${esc(l.p.name)}${unitOf(l.p) ? '（' + esc(unitOf(l.p)) + '）' : ''} × ${l.q}</span><span>${money(l.p.price * l.q)}</span></li>`).join('')}</ul><div class="total"><span>合計</span><span>${money(total())}</span></div>`;
 }
 function renderForm() {
   const me = ls.get('hg-ny-me') || {};
@@ -339,8 +416,9 @@ async function load() {
   renderUses(); renderGrid(); renderCart(); tick();
 }
 document.addEventListener('click', e => {
-  const fl = e.target.closest('[data-flip]'); if (fl) { const ph = fl.closest('.ph'), on = ph.classList.toggle('show'); fl.querySelector('img').src = on ? 'ny/ill/' + ph.closest('.card').dataset.slug + '.svg' : ph.querySelector('.real').src; fl.querySelector('span').textContent = on ? '看示意' : '看實品'; return; }
-  const q = e.target.closest('[data-q]'); if (q) { setQty(q.closest('.card').dataset.id, +q.dataset.q); return; }
+  const fl = e.target.closest('[data-flip]'); if (fl) { const ph = fl.closest('.ph'), on = ph.classList.toggle('show'); fl.querySelector('img').src = on ? (ph.dataset.a || 'ny/ill/' + ph.closest('.card').dataset.slug + '.svg') : ph.querySelector('.real').src; fl.querySelector('span').textContent = on ? (ph.dataset.alab || '看示意') : '看實品'; return; }
+  const rc = e.target.closest('[data-recipe]'); if (rc) { openRecipe(rc.dataset.recipe); return; }
+  const q = e.target.closest('[data-q]'); if (q) { const sd = q.closest('[data-sid]'); setQty(sd ? sd.dataset.sid : q.closest('.card').dataset.id, +q.dataset.q); return; }
   const f = e.target.closest('[data-f]'); if (f) { filter = f.dataset.f; renderUses(); renderGrid(); }
 });
 $('#lookForm').addEventListener('submit', async e => {
