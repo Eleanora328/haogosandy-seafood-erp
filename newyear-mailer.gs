@@ -6,7 +6,7 @@ var CONFIG = {
   SUPABASE_URL: 'https://ofnflpppiyrckpnwlles.supabase.co',
   SUPABASE_KEY: 'sb_publishable_3cODjT0YfeQ-R7kghI73Fg_dCi4ZaTv',
   DIGEST_TOKEN: '把後台複製的金鑰貼在這裡',
-  ADMIN_URL: 'https://eleanora328.github.io/haogosandy-seafood-erp/admin.html#newyear',
+  ADMIN_URL: 'https://haogosandy.github.io/admin.html#newyear',
   NOTIFY_EMAIL: ''  // 收件人；留空就用後台「預購設定」裡填的 email
 };
 

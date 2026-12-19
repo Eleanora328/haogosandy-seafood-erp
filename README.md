@@ -147,7 +147,7 @@ Google Sites 上的問卷（Google 表單）的回覆可以這樣匯入：
 ### 一次性設定
 1. **Supabase → SQL Editor**：貼上 `newyear.sql` 全部內容 → Run（要在 schema.sql 之後執行，可以重複執行）。
 2. **GitHub**：上傳 `newyear.html`、`newyear-mailer.gs`、更新過的 `index.html`、`admin.html`，以及整個 `ny` 資料夾（14 張年菜照片）。
-   網址會是：`https://eleanora328.github.io/haogosandy-seafood-erp/newyear.html`
+   網址會是：`https://haogosandy.github.io/newyear.html`
 3. **後台 → 年貨預購**：確認截止日、出貨日、公告、通知信箱，按「儲存設定」。
 
 ### 每 3 天自動寄新訂單通知
@@ -159,7 +159,7 @@ Google Sites 上的問卷（Google 表單）的回覆可以這樣匯入：
    | SUPABASE_URL | https://ofnflpppiyrckpnwlles.supabase.co |
    | SUPABASE_KEY | config.js 裡那串 sb_publishable_ 開頭的 key |
    | DIGEST_TOKEN | 後台「年貨預購 → 自動寄信用的金鑰」按複製 |
-   | ADMIN_URL | https://eleanora328.github.io/haogosandy-seafood-erp/admin.html#newyear |
+   | ADMIN_URL | https://haogosandy.github.io/admin.html#newyear |
 4. 上方選 `testSend` → 執行 → 允許授權。（收件人信箱） 會收到一封【測試】信。
 5. 選 `setup` → 執行一次。之後每 3 天早上 9 點自動寄出，信裡有「登入後台」按鈕，會直接打開年貨預購分頁。
 
