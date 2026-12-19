@@ -339,6 +339,20 @@ const live = !!(window.supabase && C.supabaseUrl && C.supabaseKey && !/YOUR/.tes
 let sb = null;
 try { if (live) sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: false } }); } catch (e) { sb = null; }
 
+/* ---------- 匿名數據蒐集：進站與點擊（不含個資） ---------- */
+const ss = { get(k){ try { return sessionStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { sessionStorage.setItem(k, v); } catch(e){} } };
+const SID = ss.get('hg-sid') || (() => { const v = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => (b % 36).toString(36)).join(''); ss.set('hg-sid', v); return v; })();
+const SRC = (() => { const u = new URLSearchParams(location.search), v = (u.get('src') || u.get('utm_source') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30); if (v) ss.set('hg-src', v); return v || ss.get('hg-src') || ''; })();
+function track(ev, item = '', qty = 0) {
+  if (!sb) return; try { sb.rpc('ny_track', { p_session: SID, p_event: ev, p_item: String(item).slice(0, 40), p_qty: qty, p_source: SRC, p_page: 'home' }).then(() => {}, () => {}); } catch (e) {}
+}
+track('page_view');
+document.addEventListener('click', e => {
+  const el = e.target.closest('a, button, [data-track]'); if (!el) return;
+  const label = (el.dataset.track || el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+  if (label) track('click', label);
+}, true);
+
 let shop = null, cart = {}, sending = false;
 
 /* ---------- 預覽用範例資料（尚未連上資料庫時） ---------- */

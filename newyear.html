@@ -268,7 +268,13 @@ const SRC = (() => { const u = new URLSearchParams(location.search), v = (u.get(
 const seen = new Set();
 function track(ev, item = '', qty = 0, once = false) {
   if (once) { const k = ev + '|' + item; if (seen.has(k)) return; seen.add(k); }
-  if (!sb) return; try { sb.rpc('ny_track', { p_session: SID, p_event: ev, p_item: String(item).slice(0, 40), p_qty: qty, p_source: SRC }).then(() => {}, () => {}); } catch (e) {}
+  if (!sb) return; try { sb.rpc('ny_track', { p_session: SID, p_event: ev, p_item: String(item).slice(0, 40), p_qty: qty, p_source: SRC, p_page: 'newyear' }).then(() => {}, () => {}); } catch (e) {}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('a, button, [data-track]'); if (!el) return;
+  const label = (el.dataset.track || el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+  if (label) track('click', label);
+}, true);
 }
 let D = null, cart = ls.get('hg-ny-cart') || {}, filter = 'all', sending = false;
 
