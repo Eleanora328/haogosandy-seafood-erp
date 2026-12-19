@@ -90,3 +90,7 @@ revoke all on function place_standing_order(text,text,text,jsonb,text,text,text)
 grant execute on function get_standing() to anon, authenticated;
 grant execute on function get_ny_order(text) to anon, authenticated;
 grant execute on function place_standing_order(text,text,text,jsonb,text,text,text) to anon, authenticated;
+
+-- ---------- 自動對帳：記錄是哪一筆存摺入帳對上這張訂單 ----------
+alter table ny_orders add column if not exists paid_at timestamptz;
+alter table ny_orders add column if not exists pay_ref text not null default '';

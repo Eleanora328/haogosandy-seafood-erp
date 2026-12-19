@@ -841,7 +841,7 @@ function nyTraffic(T) {
 }
 function nyAnalytics() {
   const F = NY.funnel; if (!F) return '';
-  if (F.error) return `<section class="card"><h2>網站數據</h2><p class="mute">還沒有數據。請先在 Supabase 執行 update_1219.sql（包含數據蒐集）。</p></section>`;
+  if (F.error) return `<section class="card"><h2>網站數據</h2><p class="mute">還沒有數據。請先在 Supabase 執行 update_1220.sql（包含數據蒐集）。</p></section>`;
   const st = F.steps || [], top = Math.max(1, ...st.map(x => x.sessions)), pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '—';
   const funnel = st.map((x, i) => `<div class="br"><span class="bn">${STEPN[x.event] || x.event}</span><span class="bt"><i style="width:${x.sessions / top * 100}%;background:#13294b"></i></span><b class="num">${x.sessions}</b><span class="num mute">${i ? '接續 ' + pct(x.sessions, st[i - 1].sessions) : '人次'}</span></div>`).join('');
   const conv = st.length ? pct(st[st.length - 1].sessions, st[0].sessions) : '—';
@@ -894,6 +894,7 @@ function vNewyear() {
   const left = Math.ceil((new Date(st.order_deadline + 'T23:59:59+08:00') - new Date()) / 864e5);
   return `<div class="kpis">${kpi('年貨訂單', A.length + ' 筆', `宅配 ${A.filter(o => o.method === 'delivery').length}・自取 ${A.filter(o => o.method === 'pickup').length}`)}${kpi('訂單總額', money(sum))}${kpi('待確認', cnt('new') + ' 筆', '新進來、還沒聯絡的')}${kpi('預購截止', esc(fmtD(st.order_deadline)), left > 0 ? `還有 ${left} 天` : '已截止')}</div>
   ${nyAnalytics()}
+  ${recCard()}
   <div class="cols"><section class="card"><div class="lh"><h2>備料總表</h2><button class="ghost sm" data-act="nyxlsx">下載 Excel</button></div>
    <div class="bars">${ag.map(([n,q]) => `<div class="br"><span class="bn">${esc(n)}</span><span class="bt"><i style="width:${q / mx * 100}%;background:#c8372d"></i></span><b class="num">${q}</b><span class="num mute">份</span></div>`).join('') || '<p class="mute">還沒有訂單</p>'}</div>
    <p class="explain">已取消的訂單不計。依這張表準備每道年菜的數量。</p></section>
@@ -911,7 +912,7 @@ function vNewyear() {
   <section class="card"><div class="lh"><h2>年貨訂單 <span class="mute">${L.length} 筆</span></h2><div class="row" style="margin:0"><input id="nyq" type="search" placeholder="搜尋姓名、電話、編號" value="${esc(nyQ)}" style="width:200px" aria-label="搜尋年貨訂單"><div class="seg">${[['all','全部'],...Object.entries(NYST)].map(([k,l]) => `<button data-act="nyf" data-k="${k}" class="${nyF === k ? 'on' : ''}">${l}</button>`).join('')}</div><button class="ghost sm" data-act="nyreload">↻</button></div></div>
    ${L.map(o => `<article class="oc g" style="--gc:${o.status === 'new' ? '#c8372d' : 'var(--line)'}"><div class="och"><span class="tags"><b>${esc(o.name)}</b><span class="mute">${esc(o.phone)}</span>${o.group_id ? gpill(o.group_id) : ''}<i class="pill ${o.method === 'delivery' ? 'web' : 'line'}">${o.method === 'delivery' ? '宅配' : '到店自取'}</i><span class="mute">${esc(o.code)}・${esc(new Date(o.created_at).toLocaleDateString('zh-TW'))}</span></span><span class="amt">${money(o.total)}</span></div>
     <p class="oli">${(o.lines || []).map(l => `${esc(l.name)} ×${l.qty}`).join('、')}</p>
-    ${o.address ? `<p class="mute" style="margin:4px 0 0">地址：${esc(o.address)}</p>` : ''}${o.want_date ? `<p class="mute" style="margin:2px 0 0">希望日期：${esc(fmtD(o.want_date))}</p>` : ''}${o.line_name ? `<p class="mute" style="margin:2px 0 0">LINE：${esc(o.line_name)}</p>` : ''}${o.note ? `<p class="note">${esc(o.note)}</p>` : ''}${o.paid_last5 ? `<p style="margin:6px 0 0"><i class="pill web" style="background:#e7f4ec;color:#2f7d4a">客人回報已轉帳・後五碼 ${esc(o.paid_last5)}</i>${o.status === 'paid' || o.status === 'shipped' ? '' : ' <span class="mute">核對存摺後改成「已付款」</span>'}</p>` : ''}
+    ${o.address ? `<p class="mute" style="margin:4px 0 0">地址：${esc(o.address)}</p>` : ''}${o.want_date ? `<p class="mute" style="margin:2px 0 0">希望日期：${esc(fmtD(o.want_date))}</p>` : ''}${o.line_name ? `<p class="mute" style="margin:2px 0 0">LINE：${esc(o.line_name)}</p>` : ''}${o.note ? `<p class="note">${esc(o.note)}</p>` : ''}${o.paid_last5 ? `<p style="margin:6px 0 0"><i class="pill web" style="background:#e7f4ec;color:#2f7d4a">客人回報已轉帳・後五碼 ${esc(o.paid_last5)}</i>${o.status === 'paid' || o.status === 'shipped' ? '' : ' <span class="mute">核對存摺後改成「已付款」</span>'}</p>` : ''}${o.pay_ref ? `<p class="mute" style="margin:4px 0 0;font-size:13px">對帳入帳：${esc(o.pay_ref)}</p>` : ''}
     <div class="ocf"><span></span><select data-nyst="${esc(o.id)}" style="width:auto;min-height:38px" aria-label="訂單狀態">${Object.entries(NYST).map(([k,l]) => `<option value="${k}"${o.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></article>`).join('') || '<p class="empty">沒有符合的訂單</p>'}</section>
   <section class="card"><div class="lh"><h2>年菜品項</h2><span class="mute">改完會自動儲存；取消勾選「上架」，預購頁就不會顯示。</span></div>
    <div class="scroll"><table class="t stack"><thead><tr><th>分類</th><th>品名</th><th>重量</th><th>價格</th><th>上架</th></tr></thead><tbody>${NY.products.map(p => `<tr data-nypid="${esc(p.id)}"><td data-l="分類">${esc(NYCAT[p.category] || p.category)}</td><td data-l="品名" class="full"><input data-nyp="name" value="${esc(p.name)}"></td><td data-l="重量"><input data-nyp="weight" value="${esc(p.weight)}" style="width:100px"></td><td data-l="價格"><input data-nyp="price" type="number" min="0" value="${esc(p.price)}" style="width:100px"></td><td data-l="上架" class="c"><input type="checkbox" data-nyp="active" ${p.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div></section>`;
@@ -930,12 +931,81 @@ async function nyXlsx() {
   const buf = await wb.xlsx.writeBuffer(); download(`豪哥鮮遞年貨訂單_${iso(new Date())}.xlsx`, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); toast('已下載年貨訂單');
 }
 
+/* ----- 轉帳自動對帳：上傳銀行存摺 CSV，系統用「金額＋帳號後五碼」配對訂單 ----- */
+let REC = null;
+const recOpen = () => NY.orders.filter(o => ['new', 'confirmed'].includes(o.status));
+function csvRows(t) {
+  const R = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',' || c === '\t') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); f = ''; if (row.some(x => x.trim())) R.push(row); row = []; }
+    else f += c; }
+  row.push(f); if (row.some(x => x.trim())) R.push(row); return R;
+}
+function bankParse(text) {
+  const rows = csvRows(text.replace(/^\uFEFF/, ''));
+  const hi = rows.findIndex(r => r.some(c => /日期/.test(c)) && r.some(c => /(存入|收入|轉入|入帳|存款|金額)/.test(c)));
+  if (hi < 0) throw new Error('看不懂這份檔案的欄位：需要有「日期」和「存入（或金額）」欄位');
+  const H = rows[hi].map(c => c.trim());
+  const di = H.findIndex(c => /日期/.test(c));
+  let ai = H.findIndex(c => /(存入|收入|轉入|入帳|存款金額)/.test(c)); const neg = ai < 0; if (neg) ai = H.findIndex(c => /金額/.test(c));
+  const ii = H.map((c, i) => /(帳號|備註|摘要|說明|附言|對方|戶名)/.test(c) ? i : -1).filter(i => i >= 0);
+  return rows.slice(hi + 1).map(r => ({ date: (r[di] || '').trim(), amount: Math.round(Number(String(r[ai] || '').replace(/[^0-9.\-]/g, '')) || 0), info: ii.map(i => (r[i] || '').trim()).filter(Boolean).join('　') })).filter(x => x.amount > 0 && x.date);
+}
+function recMatch(B) {
+  const open = recOpen(), used = new Set(), out = [];
+  const digits = s => String(s).replace(/[^0-9]/g, '');
+  B.forEach(b => { const d = digits(b.info);
+    let o = open.find(o => !used.has(o.id) && o.total === b.amount && o.paid_last5 && d.includes(o.paid_last5)), k = 'sure';
+    if (!o) { const c = open.filter(o => !used.has(o.id) && o.total === b.amount); if (c.length === 1) { o = c[0]; k = 'maybe'; } else if (c.length > 1) { out.push({ b, k: 'many', n: c.length }); return; } }
+    if (!o) { const w = open.find(o => !used.has(o.id) && o.paid_last5 && d.includes(o.paid_last5)); if (w) { out.push({ b, o: w, k: 'diff' }); return; }
+      const nr = open.filter(o => !used.has(o.id) && Math.abs(o.total - b.amount) <= 100); if (nr.length === 1) { out.push({ b, o: nr[0], k: 'diff' }); return; } if (nr.length > 1) { out.push({ b, k: 'many', n: nr.length }); return; } }
+    if (o) { used.add(o.id); out.push({ b, o, k }); } else out.push({ b, k: 'none' });
+  });
+  const miss = open.filter(o => o.paid_last5 && !used.has(o.id) && !out.some(r => r.o === o));
+  return { rows: out, miss };
+}
+function recCard() {
+  const K = { sure: ['確定', '#2f7d4a', '金額和後五碼都對上'], maybe: ['可能', '#b7791f', '金額對上，客人沒回報後五碼'], diff: ['金額不符', '#c8372d', '跟某筆訂單很像，但金額不同'], many: ['無法判斷', '#6a6f7d', '好幾筆訂單金額相同或相近'], none: ['找不到訂單', '#6a6f7d', '可能是其他收入'] };
+  const R = REC && REC.res;
+  return `<section class="card"><div class="lh"><h2>轉帳自動對帳</h2><span class="mute">上傳網銀匯出的存摺 CSV，系統用「金額＋帳號後五碼」自動配對，不用一筆一筆對。</span></div>
+   <div class="row"><label class="pri" style="display:inline-flex;align-items:center;cursor:pointer">上傳存摺 CSV<input type="file" id="recFile" accept=".csv,.txt,text/csv" hidden></label><button class="ghost" data-act="recdemo">產生模擬存摺 CSV</button>${R ? '<button class="ghost" data-act="recclear">清除</button>' : ''}<span class="mute">目前待收款 ${recOpen().length} 筆</span></div>
+   ${REC && REC.err ? `<p style="color:#c8372d">${esc(REC.err)}</p>` : ''}
+   ${R ? `<p class="mute">${esc(REC.name)}：讀到 ${R.rows.length} 筆入帳・確定 ${R.rows.filter(r => r.k === 'sure').length}・可能 ${R.rows.filter(r => r.k === 'maybe').length}・要人工看 ${R.rows.filter(r => ['diff', 'many'].includes(r.k)).length}</p>
+   <div class="scroll"><table class="t"><thead><tr><th></th><th>入帳日</th><th>金額</th><th>存摺上的帳號／備註</th><th>配對結果</th><th>訂單</th></tr></thead><tbody>${R.rows.map((r, i) => `<tr><td>${r.o && ['sure', 'maybe'].includes(r.k) ? `<input type="checkbox" data-rec="${i}" ${r.k === 'sure' ? 'checked' : ''} aria-label="標記已付款">` : ''}</td><td>${esc(r.b.date)}</td><td class="num">${money(r.b.amount)}</td><td style="font-size:13px">${esc(r.b.info)}</td><td><i class="pill" style="background:${K[r.k][1]}1a;color:${K[r.k][1]}">${K[r.k][0]}</i><br><small class="mute">${K[r.k][2]}${r.k === 'many' ? `（${r.n} 筆）` : ''}</small></td><td>${r.o ? `${esc(r.o.name)}・${esc(r.o.code)}<br><small class="mute">訂單 ${money(r.o.total)}${r.o.paid_last5 ? `・回報後五碼 ${esc(r.o.paid_last5)}` : ''}${r.k === 'diff' ? `・差 ${money(r.b.amount - r.o.total)}` : ''}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>
+   ${R.miss.length ? `<p class="mute" style="margin-top:10px">客人說已轉帳、但這份存摺裡找不到：${R.miss.map(o => `${esc(o.name)}（${esc(o.code)}・${money(o.total)}・後五碼 ${esc(o.paid_last5)}）`).join('、')}</p>` : ''}
+   <div class="row"><button class="pri" data-act="recapply">把勾選的訂單改成「已付款」</button><span class="mute">「可能」的請先確認再勾。</span></div>` : ''}</section>`;
+}
+function recDemo() {
+  const open = recOpen(), today = new Date(), d = n => { const x = new Date(today - n * 864e5); return `${x.getFullYear()}/${String(x.getMonth() + 1).padStart(2, '0')}/${String(x.getDate()).padStart(2, '0')}`; };
+  const rnd = () => String(Math.floor(Math.random() * 1e5)).padStart(5, '0');
+  let bal = 52340; const R = [['交易日期', '摘要', '支出', '存入', '餘額', '對方帳號', '備註']];
+  const add = (n, sum, out, inn, acct, note) => { bal += inn - out; R.push([d(n), sum, out || '', inn || '', bal, acct, note]); };
+  add(6, '轉帳支出', 3200, 0, '', '澎湖貨運');
+  open.forEach((o, i) => {
+    if (o.paid_last5) add(5 - (i % 4), '跨行轉入', 0, o.total, `812-00${Math.floor(Math.random() * 9)}****${o.paid_last5}`, o.name.slice(0, 1) + '＊＊');
+    else if (i % 3 === 0) add(4 - (i % 3), '網銀轉入', 0, o.total, `700-****${rnd()}`, '');
+    else if (i % 3 === 1) add(3, '跨行轉入', 0, o.total - 30, `013-****${rnd()}`, '');
+  });
+  add(2, '利息', 0, 12, '', '活存利息'); add(1, 'ATM 轉入', 0, 1500, `822-****${rnd()}`, ''); add(1, '轉帳支出', 1280, 0, '', '包材');
+  const hd = R.shift(); R.sort((x, y) => x[0].localeCompare(y[0])); bal = 52340; R.forEach(r => { bal += (Number(r[3]) || 0) - (Number(r[2]) || 0); r[4] = bal; }); R.unshift(hd);
+  const csv = '\uFEFF' + R.map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(',')).join('\r\n');
+  download(`模擬存摺_${iso(today)}.csv`, csv, 'text/csv;charset=utf-8'); toast('已產生模擬存摺，可以直接上傳試試看');
+}
+async function recFile(f) {
+  const buf = await f.arrayBuffer(); let t = new TextDecoder('utf-8').decode(buf);
+  if (t.includes('\uFFFD')) { try { t = new TextDecoder('big5').decode(buf); } catch (e) {} }
+  try { REC = { name: f.name, res: recMatch(bankParse(t)) }; } catch (e) { REC = { name: f.name, err: e.message }; }
+  render();
+}
+
 /* ----- 常備菜訂單（主頁下單＋年菜頁加購，一起看） ----- */
 let stF = 'all', stK = 'all', stQ = '';
 const stLines = o => (o.lines || []).filter(l => l.catalog_id);
 const stFrom = o => o.kind === 'standing' ? ['主頁下單', '#2f6fae'] : ['年菜頁加購', '#c8372d'];
 function vStanding() {
-  if (!NY) { loadNY().then(render).catch(e => { $('#view').innerHTML = `<div class="card"><h2>常備菜訂單讀取失敗</h2><p class="mute">${esc(errMsg(e))}</p><p class="mute">請確認 update_1219.sql 已經在 Supabase 執行過。</p></div>`; }); return '<p class="empty">讀取常備菜訂單中…</p>'; }
+  if (!NY) { loadNY().then(render).catch(e => { $('#view').innerHTML = `<div class="card"><h2>常備菜訂單讀取失敗</h2><p class="mute">${esc(errMsg(e))}</p><p class="mute">請確認 update_1220.sql 已經在 Supabase 執行過。</p></div>`; }); return '<p class="empty">讀取常備菜訂單中…</p>'; }
   const st = NY.settings, ALL = NY.orders.filter(o => stLines(o).length), A = ALL.filter(o => o.status !== 'cancelled');
   const amt = o => stLines(o).reduce((s, l) => s + l.price * l.qty, 0);
   const agg = {}; A.forEach(o => stLines(o).forEach(l => { agg[l.name] = (agg[l.name] || 0) + l.qty; }));
@@ -952,10 +1022,11 @@ function vStanding() {
    <p class="mute" style="font-size:14px">價格和品項在「菜單庫」改（分類選常備）。銀行轉帳資訊跟年貨共用，在「年貨預購 → 預購設定」填。</p>
    <div class="row"><button class="pri" data-act="stsave">儲存</button><a class="ghost" href="index.html#standing" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)">開啟主頁常備菜單</a></div>
    <p class="explain">年菜頁加購的訂單同時也會出現在「年貨預購」分頁；在這裡改狀態，兩邊會一起改。</p></section></div>
+  ${recCard()}
   <section class="card"><div class="lh"><h2>常備菜訂單 <span class="mute">${L.length} 筆</span></h2><div class="row" style="margin:0"><input id="stq" type="search" placeholder="搜尋姓名、電話、編號" value="${esc(stQ)}" style="width:190px" aria-label="搜尋常備菜訂單"><div class="seg">${[['all','全部'],['home','主頁'],['ny','年菜頁']].map(([k, l]) => `<button data-act="stk" data-k="${k}" class="${stK === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="seg">${[['all','全部'],...Object.entries(NYST)].map(([k, l]) => `<button data-act="stf" data-k="${k}" class="${stF === k ? 'on' : ''}">${l}</button>`).join('')}</div><button class="ghost sm" data-act="nyreload">↻</button></div></div>
    ${L.map(o => { const [fl, fc] = stFrom(o), other = (o.lines || []).length - stLines(o).length; return `<article class="oc g" style="--gc:${o.status === 'new' ? fc : 'var(--line)'}"><div class="och"><span class="tags"><b>${esc(o.name)}</b><span class="mute">${esc(o.phone)}</span><i class="pill" style="background:${fc}1a;color:${fc}">${fl}</i><i class="pill ${o.method === 'delivery' ? 'web' : 'line'}">${o.method === 'delivery' ? '宅配' : '到店自取'}</i><span class="mute">${esc(o.code)}・${esc(new Date(o.created_at).toLocaleDateString('zh-TW'))}</span></span><span class="amt">${money(amt(o))}</span></div>
     <p class="oli">${stLines(o).map(l => `${esc(l.name)} ×${l.qty}`).join('、')}${other ? ` <span class="mute">（另有年菜 ${other} 項，整筆 ${money(o.total)}）</span>` : ''}</p>
-    ${o.address ? `<p class="mute" style="margin:4px 0 0">地址：${esc(o.address)}</p>` : ''}${o.line_name ? `<p class="mute" style="margin:2px 0 0">LINE：${esc(o.line_name)}</p>` : ''}${o.note ? `<p class="note">${esc(o.note)}</p>` : ''}${o.paid_last5 ? `<p style="margin:6px 0 0"><i class="pill web" style="background:#e7f4ec;color:#2f7d4a">客人回報已轉帳・後五碼 ${esc(o.paid_last5)}</i>${o.status === 'paid' || o.status === 'shipped' ? '' : ' <span class="mute">核對存摺後改成「已付款」</span>'}</p>` : ''}
+    ${o.address ? `<p class="mute" style="margin:4px 0 0">地址：${esc(o.address)}</p>` : ''}${o.line_name ? `<p class="mute" style="margin:2px 0 0">LINE：${esc(o.line_name)}</p>` : ''}${o.note ? `<p class="note">${esc(o.note)}</p>` : ''}${o.paid_last5 ? `<p style="margin:6px 0 0"><i class="pill web" style="background:#e7f4ec;color:#2f7d4a">客人回報已轉帳・後五碼 ${esc(o.paid_last5)}</i>${o.status === 'paid' || o.status === 'shipped' ? '' : ' <span class="mute">核對存摺後改成「已付款」</span>'}</p>` : ''}${o.pay_ref ? `<p class="mute" style="margin:4px 0 0;font-size:13px">對帳入帳：${esc(o.pay_ref)}</p>` : ''}
     <div class="ocf"><span></span><select data-nyst="${esc(o.id)}" style="width:auto;min-height:38px" aria-label="訂單狀態">${Object.entries(NYST).map(([k, l]) => `<option value="${k}"${o.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></article>`; }).join('') || '<p class="empty">沒有符合的訂單</p>'}</section>`;
 }
 async function stXlsx() {
@@ -1028,6 +1099,11 @@ document.addEventListener('click', async e => {
     case 'nyqr': { if (!window.qrcode) return toast('QR 元件還沒載入，請重新整理'); const q = qrcode(0, 'M'); q.addData(b.dataset.u); q.make(); const src = q.createDataURL(8, 16); modal(`<h2>${esc(b.dataset.l)}</h2><p class="mute" style="word-break:break-all">${esc(b.dataset.u)}</p><img src="${src}" alt="QR" style="width:260px;height:260px;display:block;margin:12px auto;image-rendering:pixelated"><div class="row"><a class="pri" href="${src}" download="豪哥年菜_${esc(b.dataset.l.replace(/[\\/:*?"<>|・（）]/g, ''))}.gif" style="text-decoration:none;display:inline-flex;align-items:center">下載 QR 圖</a><button class="ghost" data-act="mclose">關閉</button></div>`); break; }
     case 'nyxlsx': nyXlsx(); break;
     case 'stxlsx': stXlsx(); break;
+    case 'recdemo': recDemo(); break;
+    case 'recclear': REC = null; render(); break;
+    case 'recapply': { if (!REC || !REC.res) break; const pick = [...document.querySelectorAll('[data-rec]:checked')].map(x => REC.res.rows[+x.dataset.rec]).filter(r => r && r.o); if (!pick.length) return toast('沒有勾選任何訂單');
+      const now = new Date().toISOString(); const ok = await act(async () => { for (const r of pick) { const p = { status: 'paid', paid_at: now, pay_ref: `${r.b.date} ${r.b.amount} ${r.b.info}`.slice(0, 120) }; if (sb) await api.upd('ny_orders', r.o.id, p); else Object.assign(r.o, p); } }, `已把 ${pick.length} 筆訂單改成已付款`, false);
+      if (ok) { REC = null; if (sb) NY = null; render(); } break; }
     case 'stk': stK = b.dataset.k; render(); break;
     case 'stf': stF = b.dataset.k; render(); break;
     case 'stsave': { const v = $('#stOpen').checked; const ok = await act(() => sb ? api.upd('ny_settings', 1, { standing_open: v }) : (NY.settings.standing_open = v), v ? '主頁常備菜已開放下單' : '主頁常備菜已暫停下單', false); if (ok) { if (sb) NY = null; render(); } break; }
@@ -1061,6 +1137,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'igT') { igTitle = t.value; drawIG(); }
 });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'recFile') { const f = e.target.files[0]; if (f) recFile(f); return; }
   const t = e.target;
   if (t.id === 'wsel') { S.wid = t.value; try { localStorage.setItem('hg-admin-wid', S.wid); } catch (x) {} editing = null; armed = null; form = blankForm(); igSel = null; await act(loadWeek, null, false); render(); return; }
   if (t.id === 'fname' && !editing) { const cs = S.customers.filter(c => norm(c.name) === norm(t.value)); if (cs.length === 1 && cs[0].phone_tail && !form.tail) { form.tail = cs[0].phone_tail; $('#ftail').value = form.tail; } if (cs.length === 1 && cs[0].group_id && cs[0].group_id !== form.group_id) { form.group_id = cs[0].group_id; document.querySelectorAll('[data-act="fgrp"]').forEach(x => x.classList.toggle('on', x.dataset.id === form.group_id)); } const ex = active().find(o => cs.some(c => c.id === o.customer_id) && o.source === form.source); if (ex) { const keep = { ...form.qty }; loadOrder(ex); Object.entries(keep).forEach(([k,q]) => { if (q > 0) form.qty[k] = (form.qty[k] || 0) + q; }); renderForm(); $('#fhint').textContent = `${t.value} 這場已經有一張${SRC[ex.source]}訂單，已載入讓你直接修改。`; } return; }

@@ -1,4 +1,4 @@
--- 豪哥鮮遞 一次更新包（2026-12-19）：年菜＋家常菜單加購、資安補強、家常菜單價格同步、數據蒐集、銀行轉帳、主頁常備菜下單。整段貼到 Supabase SQL Editor 按 Run，可重複執行。
+-- 豪哥鮮遞 完整更新包（2026-12-20 最新版）：年菜＋常備菜加購、主頁常備菜下單、資安補強、菜單價格同步、數據蒐集、銀行轉帳、自動對帳。整段貼到 Supabase SQL Editor 按 Run 一次即可，可重複執行。
 -- =========================================================
 -- 豪哥鮮遞・新春年菜預購（可以重複執行）
 -- 需要先執行過 schema.sql（會用到 groups、is_admin、new_order_code）
@@ -508,3 +508,7 @@ revoke all on function place_standing_order(text,text,text,jsonb,text,text,text)
 grant execute on function get_standing() to anon, authenticated;
 grant execute on function get_ny_order(text) to anon, authenticated;
 grant execute on function place_standing_order(text,text,text,jsonb,text,text,text) to anon, authenticated;
+
+-- ---------- 自動對帳：記錄是哪一筆存摺入帳對上這張訂單 ----------
+alter table ny_orders add column if not exists paid_at timestamptz;
+alter table ny_orders add column if not exists pay_ref text not null default '';
