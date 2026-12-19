@@ -173,5 +173,5 @@ Google Sites 上的問卷（Google 表單）的回覆可以這樣匯入：
 - 客人資料存在 Supabase，網站程式碼裡只有 publishable key（公開也安全）；外人直接讀資料表會被拒絕（已實測）。
 - `security.sql`：防灌單（同手機 24 小時最多 3 筆年菜單、全站 10 分鐘上限）、關閉暫停中的寄信入口、個資到期清除功能。
 - 年菜預購頁有個資蒐集告知，客人要勾選同意才能送出。
-- 2027/3/31 之後在 SQL Editor 執行 `select ny_purge_personal('2027-04-01');`（要用管理員身分，或直接在 Supabase SQL Editor 跑對應的 update）。
+- 2027/3/31 之後在 SQL Editor 執行 `select ny_purge_personal('2027-04-01');`（在 Supabase SQL Editor 直接執行即可）。
 - Supabase → Authentication → Sign In / Providers：關閉「Allow new users to sign up」，只有管理員能在後台建立帳號。

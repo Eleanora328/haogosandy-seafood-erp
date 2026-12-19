@@ -39,7 +39,7 @@ create or replace function ny_purge_personal(p_before date) returns int
 language plpgsql volatile security definer set search_path = public as $$
 declare n int;
 begin
-  if not is_admin() then raise exception 'NOT_ADMIN'; end if;
+  if not is_admin() and session_user not in ('postgres', 'supabase_admin') then raise exception 'NOT_ADMIN'; end if;
   update ny_orders set phone = '', address = '', line_name = '', note = '', name = left(name, 1) || '○○'
    where created_at < p_before and phone <> '';
   get diagnostics n = row_count;
