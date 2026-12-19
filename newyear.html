@@ -130,6 +130,14 @@ a{color:inherit}
 .dish h4{margin:8px 0 0;font-size:14px;color:var(--navy,#13294b)}
 .ideas h4{margin:14px 0 2px}.ideas p{margin:2px 0;font-size:14px;color:var(--mute,#6a6f7d)}
 @media(max-width:620px){.dish .two{grid-template-columns:1fr}.mdb{padding:18px 18px 26px}}
+.pay{margin-top:18px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--soft,#f3ece0)}
+.pay h4{margin:0 0 8px;font-size:15px}
+.pay dl{display:grid;grid-template-columns:4em 1fr;gap:6px 10px;margin:0 0 8px;font-size:14px}.pay dt{color:var(--mute,#6a6f7d)}.pay dd{margin:0}
+.pay .acct{letter-spacing:.08em;font-size:16px}
+.pay .mini{border:1px solid var(--line);background:#fff;border-radius:99px;padding:2px 10px;font-size:12px;cursor:pointer;margin-left:6px}
+.payf{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px}.payf input{min-width:0}
+@media(max-width:520px){.payf{grid-template-columns:1fr 1fr}.payf .btn{grid-column:1/-1}}
+.paid{margin:10px 0 0;color:#2f7d4a;font-size:14px}
 .ph .wt{position:absolute;left:12px;bottom:12px;background:rgb(11 27 51/.78);color:#fff;font-size:13px;padding:3px 10px;border-radius:99px;backdrop-filter:blur(4px)}
 .ph .gift{position:absolute;right:12px;top:12px;background:var(--red);color:#fff;font-size:13px;padding:3px 10px;border-radius:99px}
 .cb{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
@@ -407,7 +415,7 @@ async function submit(e) {
   sending = true; $('#fBtn').disabled = true; $('#fBtn').textContent = '送出中…';
   let res = null, msg = '';
   if (sb) { const { data, error } = await sb.rpc('place_ny_order', a); if (error) msg = error.message; else res = data; }
-  else res = { code: 'DEMO' + Math.random().toString(36).slice(2,6).toUpperCase(), name: a.p_name, method, status: 'new', total: total(), lines: lines().map(l => ({ name: l.p.name, weight: l.p.weight, price: l.p.price, qty: l.q })) };
+  else res = { code: 'DEMO' + Math.random().toString(36).slice(2,6).toUpperCase(), name: a.p_name, method, status: 'new', total: total(), paid_last5: '', pay: { bank: '範例銀行（000）竹北分行', account: '000123456789', holder: '豪哥鮮遞', note: '請在 3 天內轉帳，轉帳後回到這頁填寫帳號後五碼。' }, lines: lines().map(l => ({ name: l.p.name, weight: l.p.weight, price: l.p.price, qty: l.q })) };
   sending = false; $('#fBtn').disabled = false; $('#fBtn').textContent = '送出年菜訂單';
   if (!res) { err.textContent = errText(msg); return; }
   ls.set('hg-ny-me', { t: Date.now(), name: a.p_name, phone: a.p_phone, line: a.p_line_name, group: a.p_group, method, addr: a.p_address });
@@ -422,7 +430,17 @@ function receipt(o, fresh) {
   return `<h3>${fresh ? '年菜訂單已送出，謝謝你！' : esc(ST[o.status] || '')}</h3><p class="small" style="margin:6px 0 0">訂單編號（請截圖保存）</p><div class="code">${esc(o.code)}</div>
   <p class="small" style="margin:0">${esc(o.name)}・${o.method === 'delivery' ? '宅配' : '到店自取'}${o.want_date ? '・希望 ' + esc(fmtD(o.want_date)) : ''}</p>
   <ul class="sum">${(o.lines || []).map(l => `<li><span>${esc(l.name)}（${esc(l.weight)}）× ${l.qty}</span><span>${money(l.price * l.qty)}</span></li>`).join('')}</ul>
-  <div class="total"><span>合計</span><span>${money(o.total)}</span></div>${fresh ? '<p class="small" style="margin-top:14px">我們會再透過 LINE 或電話跟你確認訂單細節。</p>' : ''}`;
+  <div class="total"><span>合計</span><span>${money(o.total)}</span></div>${payBox(o)}${fresh ? '<p class="small" style="margin-top:14px">我們會再透過 LINE 或電話跟你確認訂單細節。</p>' : ''}`;
+}
+function payBox(o) {
+  if (!o.pay || o.status === 'cancelled') return '';
+  if (o.status === 'paid' || o.status === 'shipped') return '<p class="paid">已確認收款，謝謝！</p>';
+  const P = o.pay;
+  return `<div class="pay"><h4>付款方式：銀行轉帳</h4>
+   <dl><dt>銀行</dt><dd>${esc(P.bank)}</dd><dt>帳號</dt><dd><b class="acct">${esc(P.account)}</b> <button type="button" class="mini" data-copy="${esc(P.account)}">複製</button></dd><dt>戶名</dt><dd>${esc(P.holder)}</dd><dt>金額</dt><dd><b>${money(o.total)}</b></dd></dl>
+   ${o.method === 'pickup' ? '<p class="small">到店自取的客人，也可以取貨時現場付款。</p>' : ''}
+   ${o.paid_last5 ? `<p class="paid">已回報轉帳，帳號後五碼 ${esc(o.paid_last5)}，店家核對後會更新狀態。</p>` : `<p class="small">${esc(P.note || '')}</p>
+   <form class="payf" data-code="${esc(o.code)}"><input name="tail" inputmode="numeric" maxlength="3" placeholder="訂購手機末 3 碼" aria-label="訂購手機末 3 碼" required><input name="last5" inputmode="numeric" maxlength="5" placeholder="轉帳帳號後 5 碼" aria-label="轉帳帳號後 5 碼" required><button class="btn red" type="submit">回報已轉帳</button></form><p class="err payerr"></p>`}</div>`;
 }
 function tick() {
   const end = new Date(D.order_deadline + 'T23:59:59+08:00'), ms = end - new Date();
@@ -444,6 +462,20 @@ document.addEventListener('click', e => {
   const q = e.target.closest('[data-q]'); if (q) { const sd = q.closest('[data-sid]'); setQty(sd ? sd.dataset.sid : q.closest('.card').dataset.id, +q.dataset.q); return; }
   const f = e.target.closest('[data-f]'); if (f) { track('category_select', f.dataset.f, 0, true); filter = f.dataset.f; renderUses(); renderGrid(); }
 });
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('.payf'); if (!f) return; e.preventDefault();
+  const box = f.closest('.receipt, .panel') || f.parentElement, er = f.parentElement.querySelector('.payerr');
+  const tail = f.tail.value.trim(), last5 = f.last5.value.trim();
+  if (!/^\d{3}$/.test(tail)) return er.textContent = '請輸入訂購手機的末 3 碼';
+  if (!/^\d{5}$/.test(last5)) return er.textContent = '請輸入轉帳帳號的後 5 碼（5 個數字）';
+  let o = null, msg = '';
+  if (sb) { const { data, error } = await sb.rpc('ny_report_payment', { p_code: f.dataset.code, p_phone_tail: tail, p_last5: last5 }); if (error) msg = error.message; else o = data; }
+  else o = { code: f.dataset.code, name: '預覽', method: 'pickup', status: 'new', total: 0, lines: [], paid_last5: last5, pay: { bank: '範例銀行', account: '000123456789', holder: '豪哥鮮遞' } };
+  if (!o) return er.textContent = /NOT_FOUND/.test(msg) ? '手機末 3 碼對不上這筆訂單' : /CLOSED/.test(msg) ? '這筆訂單已經結束，請在 LINE 群組聯絡我們' : '回報失敗，請稍後再試';
+  track('click', '回報已轉帳');
+  const holder = f.closest('.pay'); holder.outerHTML = payBox(o);
+});
+document.addEventListener('click', e => { const c = e.target.closest('[data-copy]'); if (!c) return; try { navigator.clipboard.writeText(c.dataset.copy); c.textContent = '已複製'; } catch (x) {} });
 $('#lookForm').addEventListener('submit', async e => {
   e.preventDefault(); const code = $('#lookCode').value.trim().toUpperCase(), out = $('#lookOut');
   if (code.length < 6) { out.innerHTML = '<p class="err">請輸入完整的訂單編號</p>'; return; }

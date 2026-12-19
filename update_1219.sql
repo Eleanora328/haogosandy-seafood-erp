@@ -1,4 +1,4 @@
--- 豪哥鮮遞 一次更新包（2026-12-19）：年菜＋家常菜單加購、資安補強、家常菜單價格同步、數據蒐集。整段貼到 Supabase SQL Editor 按 Run，可重複執行。
+-- 豪哥鮮遞 一次更新包（2026-12-19）：年菜＋家常菜單加購、資安補強、家常菜單價格同步、數據蒐集、銀行轉帳。整段貼到 Supabase SQL Editor 按 Run，可重複執行。
 -- =========================================================
 -- 豪哥鮮遞・新春年菜預購（可以重複執行）
 -- 需要先執行過 schema.sql（會用到 groups、is_admin、new_order_code）
@@ -15,6 +15,12 @@ create table if not exists ny_settings (
   is_open        boolean not null default true
 );
 insert into ny_settings (id) values (1) on conflict do nothing;
+-- 銀行轉帳（免平台手續費）：帳號只存在資料庫，下單後才顯示給該筆訂單的客人
+alter table ny_settings add column if not exists pay_enabled boolean not null default false;
+alter table ny_settings add column if not exists pay_bank    text not null default '';
+alter table ny_settings add column if not exists pay_account text not null default '';
+alter table ny_settings add column if not exists pay_holder  text not null default '';
+alter table ny_settings add column if not exists pay_note    text not null default '請在 3 天內轉帳，轉帳後回到這頁填寫帳號後五碼。';
 
 create table if not exists ny_products (
   id       uuid primary key default gen_random_uuid(),
@@ -54,6 +60,8 @@ create table if not exists ny_order_lines (
   qty        int  not null check (qty > 0)
 );
 create index if not exists ny_lines_order on ny_order_lines(order_id);
+alter table ny_orders add column if not exists paid_last5 text not null default '';
+alter table ny_orders add column if not exists paid_reported_at timestamptz;
 alter table ny_order_lines add column if not exists catalog_id uuid references catalog(id) on delete set null;
 
 do $$
@@ -164,11 +172,28 @@ end $$;
 create or replace function get_ny_order(p_code text) returns json
 language sql stable security definer set search_path = public as $$
   select json_build_object('code', o.code, 'name', o.name, 'method', o.method, 'status', o.status,
-    'want_date', o.want_date, 'total', o.total, 'created_at', o.created_at,
+    'want_date', o.want_date, 'total', o.total, 'created_at', o.created_at, 'paid_last5', o.paid_last5,
+    'pay', (select case when st.pay_enabled and st.pay_account <> '' then json_build_object('bank', st.pay_bank,
+        'account', st.pay_account, 'holder', st.pay_holder, 'note', st.pay_note) end from ny_settings st where st.id = 1),
     'lines', coalesce((select json_agg(json_build_object('name', l.name, 'weight', l.weight, 'price', l.price, 'qty', l.qty) order by l.name)
       from ny_order_lines l where l.order_id = o.id), '[]'::json))
   from ny_orders o where o.code = upper(btrim(coalesce(p_code,'')))
 $$;
+
+-- ---------- 客人回報轉帳後五碼（要對上手機末三碼） ----------
+create or replace function ny_report_payment(p_code text, p_phone_tail text, p_last5 text) returns json
+language plpgsql volatile security definer set search_path = public as $$
+declare o ny_orders;
+begin
+  select * into o from ny_orders where code = upper(btrim(coalesce(p_code, '')));
+  if o.id is null or right(o.phone, 3) <> btrim(coalesce(p_phone_tail, '')) then raise exception 'NOT_FOUND'; end if;
+  if btrim(coalesce(p_last5, '')) !~ '^[0-9]{5}$' then raise exception 'BAD_LAST5'; end if;
+  if o.status in ('cancelled', 'shipped') then raise exception 'CLOSED'; end if;
+  update ny_orders set paid_last5 = btrim(p_last5), paid_reported_at = now() where id = o.id;
+  return get_ny_order(o.code);
+end $$;
+revoke all on function ny_report_payment(text, text, text) from public;
+grant execute on function ny_report_payment(text, text, text) to anon, authenticated;
 
 -- ---------- 每三天寄信用：取出上次寄信之後的新訂單（要用 digest_token 才能讀） ----------
 create or replace function ny_digest(p_token text, p_mark boolean default true) returns json
