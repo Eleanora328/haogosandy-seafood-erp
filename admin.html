@@ -893,6 +893,7 @@ function vNewyear() {
   const kpi = (l,v,x) => `<div class="kpi"><span>${l}</span><b>${v}</b>${x ? `<small>${x}</small>` : ''}</div>`;
   const left = Math.ceil((new Date(st.order_deadline + 'T23:59:59+08:00') - new Date()) / 864e5);
   return `<div class="kpis">${kpi('年貨訂單', A.length + ' 筆', `宅配 ${A.filter(o => o.method === 'delivery').length}・自取 ${A.filter(o => o.method === 'pickup').length}`)}${kpi('訂單總額', money(sum))}${kpi('待確認', cnt('new') + ' 筆', '新進來、還沒聯絡的')}${kpi('預購截止', esc(fmtD(st.order_deadline)), left > 0 ? `還有 ${left} 天` : '已截止')}</div>
+  ${!(NY.settings.pay_enabled && NY.settings.pay_account) ? `<div class="card" style="border:1.5px solid #c8372d;background:#fdf1ef"><b style="color:#c8372d">客人下單後目前看不到轉帳資訊</b><p class="mute" style="margin:6px 0 0">到「年貨預購 → 預購設定 → 銀行轉帳收款」填好銀行、帳號、戶名，勾選「客人下單後顯示轉帳資訊」，按「儲存設定」。已經下的訂單也會一起顯示（客人用訂單編號查詢就看得到）。</p></div>` : ''}
   ${nyAnalytics()}
   ${recCard()}
   <div class="cols"><section class="card"><div class="lh"><h2>備料總表</h2><button class="ghost sm" data-act="nyxlsx">下載 Excel</button></div>
@@ -1014,6 +1015,7 @@ function vStanding() {
   const L = ALL.filter(o => (stF === 'all' || o.status === stF) && (stK === 'all' || (stK === 'home') === (o.kind === 'standing')) && (!s2 || norm(o.name + o.phone + o.code + o.line_name).includes(s2)));
   const kpi = (l, v, x) => `<div class="kpi"><span>${l}</span><b>${v}</b>${x ? `<small>${x}</small>` : ''}</div>`;
   return `<div class="kpis">${kpi('常備菜訂單', A.length + ' 筆', `主頁 ${home.length}・年菜頁加購 ${A.length - home.length}`)}${kpi('常備菜金額', money(A.reduce((s, o) => s + amt(o), 0)), '只算常備菜，不含年菜')}${kpi('總份數', ag.reduce((s, x) => s + x[1], 0) + ' 份')}${kpi('主頁待確認', home.filter(o => o.status === 'new').length + ' 筆', home.filter(o => o.paid_last5 && !['paid','shipped'].includes(o.status)).length + ' 筆已回報轉帳待核對')}</div>
+  ${!(NY.settings.pay_enabled && NY.settings.pay_account) ? `<div class="card" style="border:1.5px solid #c8372d;background:#fdf1ef"><b style="color:#c8372d">客人下單後目前看不到轉帳資訊</b><p class="mute" style="margin:6px 0 0">到「年貨預購 → 預購設定 → 銀行轉帳收款」填好銀行、帳號、戶名，勾選「客人下單後顯示轉帳資訊」，按「儲存設定」。已經下的訂單也會一起顯示（客人用訂單編號查詢就看得到）。</p></div>` : ''}
   <div class="cols"><section class="card"><div class="lh"><h2>常備菜備料總表</h2><button class="ghost sm" data-act="stxlsx">下載 Excel</button></div>
    <div class="bars">${ag.map(([n, q]) => `<div class="br"><span class="bn">${esc(n)}</span><span class="bt"><i style="width:${q / mx * 100}%;background:#2f6fae"></i></span><b class="num">${q}</b><span class="num mute">份</span></div>`).join('') || '<p class="mute">還沒有常備菜訂單</p>'}</div>
    <p class="explain">主頁下單和年菜頁加購的常備菜加在一起，已取消的不計。</p></section>
