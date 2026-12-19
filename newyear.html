@@ -269,13 +269,14 @@ function renderForm() {
    <label class="fld" id="addrBox" ${me.method === 'delivery' ? '' : 'hidden'}><span>宅配地址</span><input id="fAddr" maxlength="150" autocomplete="street-address" value="${esc(me.addr || '')}"></label>
    <label class="fld"><span>希望取貨／到貨日（選填，${fmtD(D.ship_from)} 之後）</span><input type="date" id="fDate" min="${esc(D.ship_from)}"></label>
    <label class="fld"><span>備註（選填）</span><textarea id="fNote" maxlength="300" placeholder="例如：要送禮、希望分開包裝"></textarea></label>
-   <p class="small">你填寫的資料只用於這筆年菜訂單的聯絡與出貨。</p>
+   <details class="small" style="margin:4px 0 8px"><summary style="cursor:pointer">個人資料蒐集告知（點開閱讀）</summary><p style="margin:8px 0 0">蒐集者：豪哥鮮遞。目的：處理本次年菜訂單的聯絡、出貨與售後服務。項目：姓名、手機、LINE 名稱、地址、備註。期間：至 2027/3/31 止，之後刪除電話、地址等可識別資料，只保留品項與金額做統計。對象與地區：僅豪哥鮮遞人員在台灣使用，不提供給第三方（宅配時提供收件資料給貨運業者）。你可以隨時在 LINE 群組請我們查詢、更正或刪除你的資料；不提供資料將無法完成訂購。</p></details>
+   <label class="ck small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="fAgree" style="margin-top:3px">我已閱讀個人資料蒐集告知，同意豪哥鮮遞為處理本次訂單使用以上資料。</label>
    <p class="err" id="fErr"></p>
    <button class="btn red" style="width:100%" type="submit" id="fBtn">送出年菜訂單</button></form>`;
   $('#f').addEventListener('submit', submit);
   $('#f').addEventListener('change', e => { if (e.target.name === 'm') $('#addrBox').hidden = e.target.value !== 'delivery'; });
 }
-const ERR = { CLOSED: '年菜預購已經截止了，謝謝你的支持！', BAD_NAME: '請填寫姓名', BAD_PHONE: '請填寫正確的手機號碼', BAD_ADDRESS: '選擇宅配請填寫完整地址', BAD_DATE: '希望日期要在出貨日之後', NO_ITEMS: '還沒有選任何年菜', BAD_ITEM: '菜單剛剛有更新，請重新整理頁面', BAD_QTY: '數量不正確' };
+const ERR = { CLOSED: '年菜預購已經截止了，謝謝你的支持！', BAD_NAME: '請填寫姓名', BAD_PHONE: '請填寫正確的手機號碼', BAD_ADDRESS: '選擇宅配請填寫完整地址', BAD_DATE: '希望日期要在出貨日之後', NO_ITEMS: '還沒有選任何年菜', BAD_ITEM: '菜單剛剛有更新，請重新整理頁面', BAD_QTY: '數量不正確', TOO_MANY: '這支手機今天已經下過 3 筆訂單了，要加訂請在 LINE 群組告訴我們', BUSY: '現在下單的人比較多，請過幾分鐘再試一次', AGREE: '請先勾選同意個人資料蒐集告知' };
 const errText = m => { for (const k in ERR) if (String(m).includes(k)) return ERR[k]; return '送出失敗，請稍後再試，或在 LINE 群組告訴我們'; };
 async function submit(e) {
   e.preventDefault(); if (sending) return;
@@ -285,6 +286,7 @@ async function submit(e) {
     p_address: method === 'delivery' ? $('#fAddr').value.trim() : '', p_want_date: $('#fDate').value || null, p_note: $('#fNote').value.trim(), p_line_name: $('#fLine').value.trim(), p_group: $('#fGroup').value || null };
   if (!a.p_name) return err.textContent = ERR.BAD_NAME;
   if (!/^\+?[0-9]{8,12}$/.test(a.p_phone.replace(/[^0-9+]/g, ''))) return err.textContent = ERR.BAD_PHONE;
+  if (!$('#fAgree').checked) return err.textContent = ERR.AGREE;
   if (method === 'delivery' && a.p_address.length < 6) return err.textContent = ERR.BAD_ADDRESS;
   if (!a.p_items.length) return err.textContent = ERR.NO_ITEMS;
   sending = true; $('#fBtn').disabled = true; $('#fBtn').textContent = '送出中…';

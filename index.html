@@ -441,7 +441,7 @@ function renderForm() {
   $('#orderForm').addEventListener('submit', submit);
 }
 
-const ERR = { CLOSED:'本場已經截單，下週見！', BAD_NAME:'請填寫姓名', BAD_PHONE:'手機末三碼請填 3 個數字', NO_ITEMS:'還沒有選任何品項', BAD_ITEM:'菜單剛剛有更新，請重新整理頁面', BAD_QTY:'數量不正確' };
+const ERR = { CLOSED:'本場已經截單，下週見！', BAD_NAME:'請填寫姓名', BAD_PHONE:'手機末三碼請填 3 個數字', NO_ITEMS:'還沒有選任何品項', BAD_ITEM:'菜單剛剛有更新，請重新整理頁面', BAD_QTY:'數量不正確', BUSY:'現在下單的人比較多，請過幾分鐘再試一次' };
 function errText(m) { m = String(m || ''); const s = m.match(/SOLD_OUT:(.*):(\d+)/); if (s) return `「${s[1]}」只剩 ${s[2]} 份，請調整數量`; for (const k in ERR) if (m.includes(k)) return ERR[k]; return '送出失敗，請稍後再試，或直接在 LINE 群組 +1'; }
 
 async function submit(e) {
